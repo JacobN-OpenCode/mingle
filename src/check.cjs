@@ -1,4 +1,5 @@
 // Boot checks, run by `npm run check`.
+const { spawn } = require('node:child_process');
 const fs = require('node:fs');
 const http = require('node:http');
 const path = require('node:path');
@@ -8,7 +9,7 @@ const { NOTICE, REPO } = require('./brand.cjs');
 
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function run({ contents, settingsWindow }) {
+async function run({ contents, settingsWindow, copyFolder }) {
   const inPage = (code) => contents.executeJavaScriptInIsolatedWorld(999, [{ code }]);
   const results = {};
 
@@ -94,19 +95,22 @@ async function run({ contents, settingsWindow }) {
 
   // Themes for the other mode can't be picked, and the list follows a mode change.
   const { nativeTheme } = require('electron');
-  const midnightOff = async () => {
+  const midnightOff = async (expected) => {
     const [x, y] = await inPage(`(() => {
       const { left, top, width, height } = document.querySelector('main [role=combobox]').getBoundingClientRect();
       return [Math.round(left + width / 2), Math.round(top + height / 2)];
     })()`);
     for (const type of ['mouseDown', 'mouseUp']) contents.sendInputEvent({ type, x, y, button: 'left', clickCount: 1 });
-    // Undefined means the menu never opened.
+    // The mode change can take a moment. Undefined means the menu never opened.
     const off = await inPage(`(async () => {
+      let off;
       for (let tries = 0; tries < 50; tries++) {
         const option = [...document.querySelectorAll('[role=option]')].find(({ textContent }) => textContent.startsWith('Midnight'));
-        if (option) return option.hasAttribute('data-disabled');
+        off = option?.hasAttribute('data-disabled');
+        if (off === ${expected}) break;
         await new Promise((resolve) => setTimeout(resolve, 100));
       }
+      return off;
     })()`);
     contents.sendInputEvent({ type: 'keyDown', keyCode: 'Escape' });
     await inPage(`(async () => {
@@ -118,10 +122,10 @@ async function run({ contents, settingsWindow }) {
   const source = nativeTheme.themeSource;
   nativeTheme.themeSource = 'light';
   await pause(500);
-  const offInLight = await midnightOff();
+  const offInLight = await midnightOff(true);
   nativeTheme.themeSource = 'dark';
   await pause(500);
-  const offInDark = await midnightOff();
+  const offInDark = await midnightOff(false);
   results.themeModes = offInLight === true && offInDark === false;
   if (!results.themeModes) console.error('[mingle] Midnight off in light, dark:', offInLight, offInDark);
   nativeTheme.themeSource = source;
@@ -156,8 +160,36 @@ async function run({ contents, settingsWindow }) {
   await pause(300);
   results.modNotice = notice && aboutNotice === NOTICE && links.length === 2 && links.every((link) => link.replace(/\/$/, '') === REPO);
 
+  // Windows starts a second Mingle when a notification is clicked. It must pass the click on and quit.
+  const sent = [];
+  const send = contents.send;
+  contents.send = (channel, ...args) => (/^show-(conversation|sticker|window)/.test(channel) ? sent.push([channel, ...args]) : send.call(contents, channel, ...args));
+  const boots = () => JSON.parse(fs.readFileSync(path.join(app.getPath('userData'), 'mingle.json'), 'utf8')).failedBoots;
+  const click = (link) =>
+    new Promise((resolve) => {
+      const second = spawn(process.execPath, ['--', link], { stdio: 'ignore', timeout: 15_000 });
+      second.on('error', () => resolve(null));
+      second.on('exit', resolve);
+    });
+  const exits = [];
+  for (const link of ['mingle://show-conversation?token=check', 'mingle://addstickers?pack_id=aa&pack_key=bb', 'mingle://show-window']) exits.push(await click(link));
+  await pause(300);
+  contents.send = send;
+  const { notificationLink } = globalThis.mingle;
+  results.notificationClicks =
+    exits.every((code) => code === 0) &&
+    boots() === 0 &&
+    JSON.stringify(sent) === '[["show-conversation-via-token","check"],["show-window"]]' &&
+    notificationLink('sgnl://show-conversation?token=a') === 'mingle://show-conversation?token=a';
+  if (!results.notificationClicks) console.error('[mingle] notification clicks:', exits, boots(), JSON.stringify(sent));
+
+  results.signalCopy = fs.existsSync(path.join(copyFolder, 'copy.json'));
+  results.updateRow = await inPage(`document.body.innerText.includes('Mingle ${require('./package.json').version}')`);
+
   const ok = Object.values(results).every(Boolean);
   console.log(`[mingle] check ${ok ? 'passed' : 'FAILED'} (${style.dark ? 'dark' : 'light'} mode)`, JSON.stringify(results));
+  // Used on GitHub to test a real update from inside the installed app.
+  if (ok && process.env.MINGLE_CHECK_UPDATE) return require('./updates.cjs').install(process.env.MINGLE_CHECK_UPDATE).then(() => app.quit());
   app.exit(ok ? 0 : 1);
 }
 

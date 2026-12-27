@@ -47,6 +47,7 @@ if (theirs && theirs !== ours) problems.push(`Signal uses Electron ${theirs}, Mi
 
 const { version } = JSON.parse(read('package.json'));
 console.log(`Signal ${version}, Electron ${theirs ?? 'not checked'}`);
+if (process.env.GITHUB_OUTPUT && theirs && theirs !== ours) fs.appendFileSync(process.env.GITHUB_OUTPUT, `electron=${theirs}\nsignal=${version}\n`);
 for (const problem of problems) console.error(`- ${problem}`);
 console.log(problems.length ? 'Mingle needs an update' : 'Mingle fits this version');
 process.exit(problems.length ? 1 : 0);

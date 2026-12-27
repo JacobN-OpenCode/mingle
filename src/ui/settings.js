@@ -24,7 +24,7 @@ function show(state) {
   $('remove').hidden = state.themes.find(({ id }) => id === state.theme)?.builtIn !== false;
   if (document.activeElement !== $('css')) $('css').value = state.customCss;
   const off = state.patches.filter(({ ok }) => !ok).map(({ id }) => id);
-  $('about').textContent = `Signal ${state.signalVersion}${off.length ? `. Not working with this version: ${off.join(', ')}` : ''}`;
+  $('about').textContent = `Mingle ${state.mingleVersion}, Signal ${state.signalVersion}${off.length ? `. Not working with this version: ${off.join(', ')}` : ''}`;
 }
 
 async function run(action, arg) {

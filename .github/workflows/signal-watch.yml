@@ -1,0 +1,57 @@
+# Every day, checks that Mingle fits the latest Signal. If Signal has moved to another Electron, this
+# opens a pull request to match it. Anything else that breaks fails here, and GitHub emails about it.
+name: Signal watch
+on:
+  schedule:
+    - cron: '0 7 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+concurrency: signal-watch
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      ASAR: signal/Signal.app/Contents/Resources/app.asar
+      BINARY: signal/Signal.app/Contents/Frameworks/Electron Framework.framework/Electron Framework
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: sh scripts/fetch-signal.sh signal
+      - id: check
+        run: node scripts/check-signal.mjs "$ASAR" "$BINARY"
+        continue-on-error: true
+      - name: Fail if the problem isn't Electron
+        if: steps.check.outcome == 'failure' && !steps.check.outputs.electron
+        run: exit 1
+      - name: Open a pull request with the new Electron
+        if: steps.check.outputs.electron
+        env:
+          ELECTRON: ${{ steps.check.outputs.electron }}
+          SIGNAL: ${{ steps.check.outputs.signal }}
+        run: |
+          case "$ELECTRON" in *[!0-9.]*) exit 1 ;; esac
+          branch="electron-$ELECTRON"
+          if [ -n "$(gh pr list --head "$branch" --state open --json number -q '.[].number')" ]; then echo 'Already open'; exit 0; fi
+          npm install --save-dev --save-exact --ignore-scripts "electron@$ELECTRON"
+          npm version patch --no-git-tag-version
+          npm test
+          fits='Mingle fits this version of Signal.'
+          node scripts/check-signal.mjs "$ASAR" "$BINARY" || fits='**Mingle still has other problems with this version of Signal. See the log of the Signal watch run.**'
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch -c "$branch"
+          git commit -am "Use Electron $ELECTRON, to match Signal $SIGNAL"
+          git push --force origin "$branch"
+          gh pr create --base main --head "$branch" --title "Use Electron $ELECTRON, to match Signal $SIGNAL" --body "Signal $SIGNAL uses Electron $ELECTRON, so Mingle needs to as well. $fits
+
+          After merging, push a version tag to release it."
+          # Pull requests opened by GitHub Actions don't start these by themselves.
+          gh workflow run ci.yml --ref "$branch"
+          gh workflow run release.yml --ref "$branch"

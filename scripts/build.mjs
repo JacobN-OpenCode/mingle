@@ -1,4 +1,5 @@
-// Assembles a runnable Mingle in out/ (out-check/ for checks). Add --run to launch it or --check to test it.
+// Assembles a runnable Mingle in out/. Add --run to launch it, --check to test it (in out-check/)
+// or --installer to make an installer (in out-release/).
 // Electron only reports isPackaged when its binary isn't called "electron", and
 // Signal uses its staging servers when unpackaged, so the binary gets renamed.
 import fs from 'node:fs';
@@ -10,7 +11,8 @@ const NAME = 'mingle';
 const root = path.join(import.meta.dirname, '..');
 const { version } = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
 // Checks get their own folder, so they can't disturb a Mingle that's open.
-const outDir = path.join(root, process.argv.includes('--check') ? 'out-check' : 'out');
+const installer = process.argv.includes('--installer');
+const outDir = path.join(root, process.argv.includes('--check') ? 'out-check' : installer ? 'out-installer' : 'out');
 const dist = path.join(root, 'node_modules/electron/dist');
 if (fs.existsSync(outDir)) {
   // Windows refuses to rename a folder that's in use, which stops us deleting half of it.
@@ -35,7 +37,7 @@ async function brandExe(file) {
     Resource.IconGroupEntry.replaceIconsForResource(res.entries, id, lang, icons.map(({ data }) => data));
   const [info] = Resource.VersionInfo.fromEntries(res.entries);
   for (const lang of info.getAllLanguagesForStringValues())
-    info.setStringValues(lang, { FileDescription: 'Mingle', ProductName: 'Mingle', InternalName: NAME, OriginalFilename: `${NAME}.exe` });
+    info.setStringValues(lang, { CompanyName: 'Freddie Yershon', FileDescription: 'Mingle', ProductName: 'Mingle', InternalName: NAME, OriginalFilename: `${NAME}.exe` });
   info.outputToResourceEntries(res.entries);
   res.outputResource(exe);
   fs.writeFileSync(file, Buffer.from(exe.generate()));
@@ -81,9 +83,36 @@ if (process.platform === 'darwin') {
 }
 console.log(`Built ${binary}`);
 
+if (installer) {
+  const release = path.join(root, 'out-release');
+  fs.mkdirSync(release, { recursive: true });
+  if (process.platform === 'win32') {
+    const out = path.join(release, `Mingle-Setup-${version}.exe`);
+    const makensis = process.env.MAKENSIS ?? path.join(process.env['ProgramFiles(x86)'], 'NSIS/makensis.exe');
+    if (!fs.existsSync(makensis)) throw new Error('Install NSIS first: https://nsis.sourceforge.io');
+    execFileSync(makensis, ['/V2', '/WX', `/DVERSION=${version}`, `/DSOURCE=${outDir}`, `/DOUT=${out}`, ...(process.env.FAST_INSTALLER ? ['/DFAST'] : []), path.join(root, 'installer/windows.nsi')], { stdio: 'inherit' });
+    console.log(`Built ${out}`);
+  } else if (process.platform === 'darwin') {
+    const out = path.join(release, `Mingle-${version}-${process.arch}.dmg`);
+    fs.renameSync(path.join(outDir, `${NAME}.app`), path.join(outDir, 'Mingle.app'));
+    fs.symlinkSync('/Applications', path.join(outDir, 'Applications'));
+    execFileSync('hdiutil', ['create', '-volname', 'Mingle', '-srcfolder', outDir, '-format', 'UDZO', '-ov', out], { stdio: 'inherit' });
+    console.log(`Built ${out}`);
+  } else throw new Error('Installers can only be made on Windows and Mac');
+}
 if (process.argv.includes('--check')) {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'mingle-check-'));
-  const { status } = spawnSync(binary, { stdio: 'inherit', timeout: 60_000, env: { ...process.env, MINGLE_CHECK: profile } });
+  const check = (env) => spawnSync(binary, { stdio: 'inherit', timeout: 60_000, env: { ...process.env, MINGLE_CHECK: profile, ...env } }).status;
+  let status = check();
+  if (status === 0) {
+    // Then pretend Signal had an update Mingle can't use. It should run its saved copy instead.
+    const broken = path.join(profile, 'broken-signal');
+    fs.mkdirSync(path.join(broken, 'bundles'), { recursive: true });
+    fs.writeFileSync(path.join(broken, 'package.json'), '{"version":"99.0.0"}');
+    fs.writeFileSync(path.join(broken, 'bundles/main.js'), '');
+    status = check({ MINGLE_SIGNAL_ASAR: broken, MINGLE_CHECK_COPY: '1' });
+    console.log(`[mingle] saved copy check ${status === 0 ? 'passed' : 'FAILED'}`);
+  }
   fs.rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   process.exit(status ?? 1);
 }

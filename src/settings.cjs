@@ -1,6 +1,6 @@
 const fs = require('node:fs');
 
-const DEFAULTS = { theme: 'none', customCss: '', failedBoots: 0 };
+const DEFAULTS = { theme: 'none', customCss: '', failedBoots: 0, signalElectron: '', signalRan: '', updateOffered: '' };
 
 function openSettings(file) {
   let values = { ...DEFAULTS };

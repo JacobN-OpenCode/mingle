@@ -49,6 +49,20 @@ const patches = [
     replace: 'mingle.appId',
   },
 
+  // Notification clicks on Windows. See links.cjs.
+  {
+    id: 'notification-links',
+    file: 'bundles/main.js',
+    find: /launch:(\w+\.href)(?=,activationType:`protocol`)/g,
+    replace: ([, link]) => `launch:mingle.notificationLink(${link})`,
+  },
+  {
+    id: 'notification-clicks',
+    file: 'bundles/main.js',
+    find: /(function \w+\((\w+)\)\{for\(let (\w+) of )\2(?=\)\{let (\w+)=\w+\.\w+\(\3\);if\(\4!=null\)return \4\}return null\})/g,
+    replace: ([, start, args]) => `${start}mingle.clickedLinks(${args})`,
+  },
+
   // The Mingle page in Signal's settings, built from Signal's own components.
   {
     id: 'page-preload',

@@ -66,6 +66,26 @@ function createSettings(call) {
     const theme = state.themes.find(({ id }) => id === state.theme);
     const fits = ({ mode }) => !mode || (mode === 'dark') === dark;
     const themeLabel = (item) => (fits(item) ? item.name : `${item.name} (${item.mode} mode only)`);
+    const { status, version, canInstall, failed } = state.update;
+    const updateText = {
+      idle: undefined,
+      checking: 'Checking for updates…',
+      current: 'You have the latest version',
+      available: failed ? `Mingle ${version} didn’t download. Try again.` : `Mingle ${version} is available`,
+      downloading: `Downloading Mingle ${version}. It will restart when it’s done.`,
+      failed: 'Couldn’t check for updates. Try again later.',
+      source: 'Started from source, so update it with git pull',
+    }[status];
+    const updateAction = {
+      available: canInstall
+        ? ['Update', () => (setState({ ...state, update: { ...state.update, status: 'downloading' } }), run('installUpdate'))]
+        : ['How to update', () => openLink(`${REPO}#install`)],
+      idle: ['Check for updates', () => run('checkUpdate')],
+      current: ['Check again', () => run('checkUpdate')],
+      failed: ['Try again', () => run('checkUpdate')],
+    }[status];
+    const until = state.signalExpires && new Date(state.signalExpires).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
+    const signalText = [state.signalSkipped && `Signal ${state.signalSkipped} doesn’t work with this Mingle yet, so it’s using the last version that did.`, until && `This version works until ${until}.`].filter(Boolean).join(' ');
     const off = state.patches.filter(({ ok }) => !ok).map(({ id }) => id);
     return h(
       Page.Root,
@@ -126,6 +146,11 @@ function createSettings(call) {
           h(
             Section,
             { label: 'About' },
+            h(Row, {
+              label: `Mingle ${state.mingleVersion}`,
+              description: updateText,
+              action: updateAction && h(Button, { variant: 'subtle-secondary', onClick: updateAction[1] }, updateAction[0]),
+            }),
             h(Row, { label: 'Mingle is a mod', description: NOTICE }),
             h(Row, {
               label: 'Source code',
@@ -137,7 +162,7 @@ function createSettings(call) {
               description: '3kh0’s mod for Slack',
               action: h(Button, { variant: 'subtle-secondary', onClick: () => openLink(SLICK) }, 'Open Slick'),
             }),
-            h(Row, { label: 'Running on Signal', action: state.signalVersion }),
+            h(Row, { label: 'Running on Signal', description: signalText || undefined, action: state.signalVersion }),
             off.length > 0 && h(Row, { label: 'Not working with this version of Signal', description: off.join(', ') })
           )
         )

@@ -3,8 +3,7 @@ on:
   push:
     branches: [main]
   pull_request:
-  schedule:
-    - cron: '0 7 * * *'
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -23,7 +22,6 @@ jobs:
           node scripts/check-signal.mjs signal/Signal.app/Contents/Resources/app.asar
           "signal/Signal.app/Contents/Frameworks/Electron Framework.framework/Electron Framework"
   mac:
-    if: github.event_name != 'schedule'
     runs-on: macos-latest
     timeout-minutes: 10
     steps:

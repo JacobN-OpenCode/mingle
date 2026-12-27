@@ -1,0 +1,104 @@
+# Builds and tests the installers. Pushing a tag like v0.1.0 also puts them in a draft release.
+name: Installers
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+    paths: ['*install.*', installer/**, scripts/**, src/**, package*.json, .github/workflows/release.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: installers-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Install NSIS
+        run: if (-not (Test-Path "${env:ProgramFiles(x86)}\NSIS\makensis.exe")) { choco install nsis -y --no-progress }
+      - run: npm run installer
+        env:
+          FAST_INSTALLER: ${{ github.ref_type != 'tag' && '1' || '' }}
+      - run: scripts/test-installer.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: out-release/*
+          compression-level: 0
+          if-no-files-found: error
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run installer
+      - name: Install with the command from the README and check it
+        run: |
+          sh scripts/fetch-signal.sh /Applications
+          node scripts/fake-release.mjs & server=$!
+          trap 'kill $server' EXIT
+          sleep 2
+          install() { curl -fsSL http://127.0.0.1:8099/install.sh | MINGLE_API=http://127.0.0.1:8099/$1 sh; }
+          if install bad; then echo 'It installed a damaged download'; exit 1; fi
+          test ! -e /Applications/Mingle.app
+          install good
+          sleep 5
+          if install good; then echo 'It replaced Mingle while it was open'; exit 1; fi
+          pkill -f '^/Applications/Mingle.app/'
+          sleep 3
+          install good
+          sleep 5
+          pkill -f '^/Applications/Mingle.app/'
+          sleep 3
+          MINGLE_CHECK=$(mktemp -d) /Applications/Mingle.app/Contents/MacOS/mingle
+          uninstall() { curl -fsSL http://127.0.0.1:8099/uninstall.sh | sh; }
+          chats="$HOME/Library/Application Support/mingle"
+          open /Applications/Mingle.app
+          sleep 5
+          if uninstall; then echo 'It uninstalled Mingle while it was open'; exit 1; fi
+          test -d /Applications/Mingle.app
+          pkill -f '^/Applications/Mingle.app/'
+          sleep 3
+          uninstall
+          test ! -e /Applications/Mingle.app
+          test -d "$chats"
+          export MINGLE_DELETE_CHATS=y
+          uninstall
+          test ! -e "$chats"
+          test -d /Applications/Signal.app
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac
+          path: out-release/*
+          compression-level: 0
+          if-no-files-found: error
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, mac]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: The tag must match the version
+        run: test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
+      - uses: actions/download-artifact@v4
+        with:
+          path: files
+          merge-multiple: true
+      - run: gh release create "$GITHUB_REF_NAME" files/* --draft --title "Mingle $GITHUB_REF_NAME" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}

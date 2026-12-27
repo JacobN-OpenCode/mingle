@@ -11,18 +11,43 @@ Mingle runs the Signal you already have installed inside its own app, and never 
 
 ## Install
 
-You need [Signal Desktop](https://signal.org/download/), [Git](https://git-scm.com) and [Node 24](https://nodejs.org).
+1. Install the official [Signal Desktop](https://signal.org/download/) and open it once. Mingle uses it, so keep it installed.
+2. Run the command for your computer:
 
-```sh
-git clone https://github.com/hippogriff101/mingle
-cd mingle
-npm install
-npm start
+   **Windows**, in PowerShell:
+   ```powershell
+   irm https://raw.githubusercontent.com/hippogriff101/mingle/main/install.ps1 | iex
+   ```
+
+   **Mac with Apple silicon**, in Terminal:
+   ```sh
+   curl -fsSL https://raw.githubusercontent.com/hippogriff101/mingle/main/install.sh | sh
+   ```
+3. Mingle opens. Scan the code with your phone to link it as a new device. Your chats in the official app stay separate.
+
+The commands don't need admin rights. They download the [latest release](https://github.com/hippogriff101/mingle/releases/latest), check it and install it. You can also download it from there yourself, but Mingle isn't signed yet, so your computer will warn you about an unknown publisher.
+
+## Updates
+
+Mingle checks for a new version every few hours. On Windows it can update itself. On Mac, quit Mingle and run the install command again. Your chats are kept either way.
+
+Keep the official Signal app updated too. If a Signal update doesn't work with Mingle yet, Mingle uses its saved copy of the last version that did.
+
+## Uninstall
+
+Quit Mingle, then run the command for your computer. It asks whether to delete Mingle's chats too, and never touches the official app.
+
+**Windows**, in PowerShell:
+```powershell
+irm https://raw.githubusercontent.com/hippogriff101/mingle/main/uninstall.ps1 | iex
 ```
 
-Then scan the code with your phone to link Mingle as a new device. Your chats in the official app stay separate.
+**Mac**, in Terminal:
+```sh
+curl -fsSL https://raw.githubusercontent.com/hippogriff101/mingle/main/uninstall.sh | sh
+```
 
-**To update:** quit Mingle, then run `git pull`, `npm install` and `npm start`. Keep the official Signal app updated too, as Mingle uses it.
+On Windows, you can also uninstall it from **Settings > Apps > Installed apps**. Afterwards, remove Mingle on your phone in Signal's **Settings > Linked devices**.
 
 ## Themes
 
@@ -43,24 +68,35 @@ A theme is a JSON file. Only `name` is required:
 
 ## Known issues
 
-- On Windows, clicking a notification opens the official Signal app instead of Mingle.
 - Linking and messaging have only been tested on Windows. Mingle starts and passes its checks on Mac, and Linux is untested.
 
 ## Help
 
-- **Mingle won't start properly:** run `npm start -- --safe-mode` to turn off themes and CSS. This also happens by itself after two failed launches in a row.
+- **Mingle won't start properly:** after two failed launches in a row, it starts in safe mode with themes and CSS turned off, so you can fix them.
+- **"Signal has been updated":** get the latest Mingle, or check back soon if there isn't a new one yet. You'll only see this if Mingle has no saved copy of Signal it can use.
 - **Mingle can't find Signal:** set `MINGLE_SIGNAL_ASAR` to the path of Signal's `app.asar`.
 
 ## Development
 
+To run Mingle from source, you need Signal Desktop, [Git](https://git-scm.com) and [Node 24](https://nodejs.org):
+
+```sh
+git clone https://github.com/hippogriff101/mingle
+cd mingle
+npm install
+npm start
+```
+
 | Command | What it does |
 | --- | --- |
+| `npm start -- --safe-mode` | Starts without themes, CSS or most of Mingle's changes |
 | `npm test` | Runs the unit tests |
 | `npm run check` | Starts Mingle with a throwaway profile and tests it |
 | `npm run check:signal` | Checks that Mingle still fits your version of Signal |
+| `npm run installer` | Makes an installer in `out-release` (needs [NSIS](https://nsis.sourceforge.io) on Windows) |
 | `npx electron scripts/make-icons.cjs` | Redraws the logo files |
 
-On Windows, Mingle also adds a Start menu shortcut and a registry entry (`HKCU\Software\Classes\AppUserModelId\dev.mingle.app`) for its name and icon.
+On Windows, Mingle also adds a Start menu shortcut and two registry entries under `HKCU\Software\Classes`: `AppUserModelId\dev.mingle.app` for its name and icon, and `mingle` so that clicking a notification opens Mingle.
 
 ## Credits
 
