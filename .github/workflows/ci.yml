@@ -1,0 +1,40 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: '0 7 * * *'
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm test
+      - run: sh scripts/fetch-signal.sh signal
+      - name: Check the latest Signal release
+        run: >
+          node scripts/check-signal.mjs signal/Signal.app/Contents/Resources/app.asar
+          "signal/Signal.app/Contents/Frameworks/Electron Framework.framework/Versions/A/Electron Framework"
+  mac:
+    if: github.event_name != 'schedule'
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install Mingle and the latest Signal
+        run: |
+          npm ci & npm_pid=$!
+          sh scripts/fetch-signal.sh /Applications
+          wait $npm_pid
+      - run: npm run check
