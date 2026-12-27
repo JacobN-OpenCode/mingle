@@ -18,13 +18,13 @@ const tile = (half) => {
   });
   return `<linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#9b6bff"/><stop offset="1" stop-color="#5b21d6"/></linearGradient><path d="M${points.join('L')}Z" fill="url(#g)"/>`;
 };
-const drawIcon = (half) =>
-  svg('128 128', `${tile(half)}<g transform="translate(64 64) scale(${(half / 64).toFixed(3)}) translate(-64 -64)"><path d="${bubble}" fill="#fff"/><path d="${letter}" ${stroke} stroke="#6a32e6" stroke-width="9"/></g>`);
+const drawIcon = (half, size = half / 64) =>
+  svg('128 128', `${tile(half)}<g transform="translate(64 64) scale(${size.toFixed(3)}) translate(-64 -64)"><path d="${bubble}" fill="#fff"/><path d="${letter}" ${stroke} stroke="#6a32e6" stroke-width="9"/></g>`);
 const icon = drawIcon(62);
 // Mac icons fill 824 of 1024 pixels.
 const macIcon = drawIcon(51.5);
-// The bubble is too fine at tray size.
-const small = svg('128 128', `${tile(64)}<path d="M34 90V56a15 15 0 0 1 30 0v26M64 56a15 15 0 0 1 30 0v34" ${stroke} stroke="#fff" stroke-width="14"/>`);
+// The same logo with a bigger bubble, so it's still clear in the title bar and tray.
+const small = drawIcon(64, 1.3);
 const markBody = (color) =>
   `<mask id="m"><path d="${bubble}" fill="#fff"/><path d="${letter}" ${stroke} stroke="#000" stroke-width="9"/></mask><path d="M0 0h128v128H0z" fill="${color}" mask="url(#m)"/>`;
 const wordmark = (color) =>
