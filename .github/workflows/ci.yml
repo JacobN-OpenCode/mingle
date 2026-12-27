@@ -21,7 +21,7 @@ jobs:
       - name: Check the latest Signal release
         run: >
           node scripts/check-signal.mjs signal/Signal.app/Contents/Resources/app.asar
-          "signal/Signal.app/Contents/Frameworks/Electron Framework.framework/Versions/A/Electron Framework"
+          "signal/Signal.app/Contents/Frameworks/Electron Framework.framework/Electron Framework"
   mac:
     if: github.event_name != 'schedule'
     runs-on: macos-latest
