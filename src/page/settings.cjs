@@ -1,5 +1,5 @@
 // The Mingle page inside Signal's settings. `ui` holds Signal's own components.
-const { NOTICE, REPO } = require('../brand.cjs');
+const { NOTICE, REPO, SLICK } = require('../brand.cjs');
 
 const TEXTAREA = {
   gridColumn: '1 / -1', // Signal's lists are grids
@@ -118,6 +118,11 @@ function createSettings(call) {
               label: 'Source code',
               description: REPO.replace('https://', ''),
               action: h(Button, { variant: 'subtle-secondary', onClick: () => openLink(REPO) }, 'Open GitHub'),
+            }),
+            h(Row, {
+              label: 'Inspired by Slick',
+              description: '3kh0’s mod for Slack',
+              action: h(Button, { variant: 'subtle-secondary', onClick: () => openLink(SLICK) }, 'Open Slick'),
             }),
             h(Row, { label: 'Running on Signal', action: state.signalVersion }),
             off.length > 0 && h(Row, { label: 'Not working with this version of Signal', description: off.join(', ') })

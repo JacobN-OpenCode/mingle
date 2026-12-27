@@ -5,6 +5,7 @@ const { execFile } = require('node:child_process');
 
 const APP_ID = 'dev.mingle.app';
 const REPO = 'https://github.com/hippogriff101/mingle';
+const SLICK = 'https://github.com/3kh0/slick';
 const NOTICE = 'Mingle is an unofficial mod for Signal Desktop. It isn’t made, endorsed or supported by Signal.';
 const brandDir = path.join(__dirname, 'brand');
 
@@ -88,4 +89,4 @@ function registerWithWindows() {
     execFile('reg', ['add', key, '/v', name, '/d', value, '/f'], { windowsHide: true }, (error) => error && console.error('[mingle] could not register with Windows', error.message));
 }
 
-module.exports = { REPO, NOTICE, aboutScript, registerWithWindows, APP_ID, IMAGES, TEXT, CSS, brandText, brandFiles, appIcon, trayIcon };
+module.exports = { REPO, SLICK, NOTICE, aboutScript, registerWithWindows, APP_ID, IMAGES, TEXT, CSS, brandText, brandFiles, appIcon, trayIcon };

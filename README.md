@@ -1,6 +1,10 @@
+<img src="src/brand/icon.svg" width="72" alt="">
+
 # Mingle
 
-A client mod for Signal Desktop. It runs your installed Signal inside its own Electron, so Signal's files are never changed. Not affiliated with Signal.
+An unofficial mod for Signal Desktop, inspired by [Slick](https://github.com/3kh0/slick), 3kh0's mod for Slack.
+
+Mingle runs your installed Signal inside its own Electron, so Signal's files are never changed. It isn't made, endorsed or supported by Signal.
 
 **Early days.** Linking, messaging, themes and custom CSS work. Privacy features and plugins come next.
 
@@ -49,4 +53,8 @@ Mingle starts in safe mode, without themes or CSS, after two failed launches in 
 - Signal's own updater is disabled inside Mingle. Keep the official app installed and updated.
 - Set `MINGLE_SIGNAL_ASAR` if Signal is installed somewhere unusual.
 
-AGPL-3.0. Inspired by [Slick](https://github.com/3kh0/slick).
+## Credits
+
+Mingle was inspired by [Slick](https://github.com/3kh0/slick) by [3kh0](https://github.com/3kh0). Signal Desktop is made by [Signal](https://github.com/signalapp/Signal-Desktop).
+
+Licensed under AGPL-3.0.
