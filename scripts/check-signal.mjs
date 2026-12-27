@@ -5,7 +5,8 @@ import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
 const { findAsar } = require('../src/signal.cjs');
-const { patches } = require('../src/patches.cjs');
+const { patches, applyPatches } = require('../src/patches.cjs');
+const { IMAGES, TEXT } = require('../src/brand.cjs');
 const { openThemes } = require('../src/themes.cjs');
 
 const asarPath = process.argv[2] ?? findAsar();
@@ -19,10 +20,19 @@ const read = (file) => {
 };
 
 const problems = [];
-for (const { id, file, find } of patches) {
-  const hits = read(file).match(find)?.length ?? 0;
-  if (hits !== 1) problems.push(`patch "${id}" matched ${hits} times in ${file}`);
+for (const file of new Set(patches.map((patch) => patch.file))) {
+  try {
+    for (const { id, ok, off } of applyPatches(file, read(file)).results) if (!ok) problems.push(`patch "${id}" does not fit ${file} (${off})`);
+  } catch (error) {
+    problems.push(error.message);
+  }
 }
+
+for (const file of [...Object.keys(IMAGES), 'images/tray-icons/base/signal-tray-icon-32x32-base.png']) {
+  if (!read(file)) problems.push(`missing ${file}`);
+}
+const keys = JSON.parse(read('_locales/keys.json'));
+for (const key of TEXT) if (!keys.includes(key)) problems.push(`missing text ${key}`);
 
 const css = read('stylesheets/manifest.css') + read('stylesheets/tailwind.css');
 for (const { id, vars } of openThemes('').list()) {

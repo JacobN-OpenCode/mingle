@@ -7,6 +7,7 @@ import { test } from 'node:test';
 
 const require = createRequire(import.meta.url);
 const { applyPatches } = require('../src/patches.cjs');
+const { brandFiles, brandText } = require('../src/brand.cjs');
 const { openSettings, DEFAULTS } = require('../src/settings.cjs');
 const { parseTheme, themeToCss, openThemes } = require('../src/themes.cjs');
 
@@ -39,6 +40,27 @@ test('a required patch that stops matching blocks the launch, even in safe mode'
 test('safe mode skips optional patches', () => {
   const list = [{ id: 'a', file: 'a.js', find: /old/g, replace: 'new' }];
   assert.equal(applyPatches('a.js', 'old', { list, safeMode: true }).source, 'old');
+});
+
+test('a patch can use names from elsewhere, and switches off if one is missing', () => {
+  const list = [{ id: 'a', file: 'a.js', find: /old/g, names: { name: /let (\w+)/g }, replace: ([old], { name }) => `${old}(${name[1]})` }];
+  assert.equal(applyPatches('a.js', 'let b;old', { list }).source, 'let b;old(b)');
+  assert.deepEqual(applyPatches('a.js', 'old', { list }), { source: 'old', results: [{ id: 'a', ok: false, off: 'name: 0 matches' }] });
+});
+
+test('only text about the app is renamed, never about the Signal service', () => {
+  assert.equal(brandText('icu:signalDesktop', 'Signal Desktop'), 'Mingle');
+  assert.equal(brandText('icu:appMenuQuit', 'Quit Signal'), 'Quit Mingle');
+  const warning = 'Don’t respond to chats from Signal';
+  assert.equal(brandText('icu:SafetyTipsModal__TipTitle--DontRespond', warning), warning);
+});
+
+test('only logo files are swapped, and refused requests stay refused', () => {
+  const asar = path.resolve('app.asar');
+  const load = (result) => brandFiles(asar, (_request, callback) => callback(result))({}, (value) => (load.result = value)) ?? load.result;
+  assert.equal(path.basename(load({ path: path.join(asar, 'images/signal-logo.svg') }).path), 'mark.svg');
+  assert.deepEqual(load({ path: path.join(asar, 'images/read.svg') }), { path: path.join(asar, 'images/read.svg') });
+  assert.deepEqual(load({ error: -10 }), { error: -10 });
 });
 
 test('settings survive a restart and ignore values of the wrong type', (t) => {

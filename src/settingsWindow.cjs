@@ -1,25 +1,29 @@
 const path = require('node:path');
-const { BrowserWindow, Menu, MenuItem, ipcMain } = require('electron');
+const { BrowserWindow, ipcMain, nativeTheme } = require('electron');
+const { appIcon } = require('./brand.cjs');
 
-function installSettingsWindow({ getState, handlers }) {
+function installSettingsWindow({ getState, handlers, getPage, openPage }) {
   let window;
 
-  // Signal's windows share this process, so only answer the settings window itself.
+  // Signal's other windows share this process, so only answer its main window and ours.
+  const allowed = (event) => [window?.webContents, getPage()].some((contents) => contents && !contents.isDestroyed() && event.senderFrame === contents.mainFrame);
   const handle = (channel, run) =>
     ipcMain.handle(`mingle:${channel}`, async (event, arg) => {
-      if (!window || event.senderFrame !== window.webContents.mainFrame) throw new Error('Not allowed');
+      if (!allowed(event)) throw new Error('Not allowed');
       await run?.(arg);
       return getState();
     });
   handle('state');
   for (const [channel, run] of Object.entries(handlers)) handle(channel, run);
 
-  const open = () => {
+  const openWindow = () => {
     if (window) return window.focus();
     window = new BrowserWindow({
       width: 640,
       height: 720,
       title: 'Mingle settings',
+      icon: appIcon(),
+      backgroundColor: nativeTheme.shouldUseDarkColors ? '#1b1b1b' : '#f6f6f6',
       autoHideMenuBar: true,
       webPreferences: {
         // Signal's own session only serves files from Signal's folder.
@@ -35,17 +39,8 @@ function installSettingsWindow({ getState, handlers }) {
     return window.loadFile(path.join(__dirname, 'ui/settings.html'));
   };
 
-  const setMenu = Menu.setApplicationMenu.bind(Menu);
-  Menu.setApplicationMenu = (menu) => {
-    menu?.append(
-      new MenuItem({
-        label: 'Mingle',
-        submenu: [{ label: 'Settings…', accelerator: 'CmdOrCtrl+Alt+M', click: open }],
-      })
-    );
-    setMenu(menu);
-  };
-  return { open, contents: () => window?.webContents };
+  const open = async () => (await openPage()) || openWindow();
+  return { open, openWindow, openPage, contents: () => window?.webContents };
 }
 
 module.exports = { installSettingsWindow };

@@ -1,11 +1,25 @@
 const $ = (id) => document.getElementById(id);
 
+const darkMode = window.matchMedia('(prefers-color-scheme: dark)');
+let current;
+let shown;
+
 function show(state) {
   $('safe').hidden = !state.safeMode;
-  $('theme').replaceChildren(
+  current = state;
+  const options = [
     new Option('None', 'none'),
-    ...state.themes.map(({ id, name, mode }) => new Option(mode ? `${name} (${mode} mode only)` : name, id))
-  );
+    ...state.themes.map(({ id, name, mode }) => {
+      const fits = !mode || (mode === 'dark') === darkMode.matches;
+      const option = new Option(fits ? name : `${name} (${mode} mode only)`, id);
+      option.disabled = !fits;
+      return option;
+    }),
+  ];
+  // Redrawing an unchanged list makes it flash.
+  const list = options.map(({ outerHTML }) => outerHTML).join();
+  if (list !== shown) $('theme').replaceChildren(...options);
+  shown = list;
   $('theme').value = state.theme;
   $('remove').hidden = state.themes.find(({ id }) => id === state.theme)?.builtIn !== false;
   if (document.activeElement !== $('css')) $('css').value = state.customCss;
@@ -41,4 +55,5 @@ $('file').addEventListener('change', async () => {
   $('file').value = '';
   if (file) await run('importTheme', await file.text());
 });
+darkMode.addEventListener('change', () => current && show(current));
 run('state');
