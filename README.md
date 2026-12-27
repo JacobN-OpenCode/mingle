@@ -2,59 +2,70 @@
 
 # Mingle
 
-An unofficial mod for Signal Desktop, inspired by [Slick](https://github.com/3kh0/slick), 3kh0's mod for Slack.
+An unofficial mod for Signal Desktop, with themes and custom CSS. Inspired by [Slick](https://github.com/3kh0/slick), 3kh0's mod for Slack.
 
-Mingle runs your installed Signal inside its own Electron, so Signal's files are never changed. It isn't made, endorsed or supported by Signal.
+Mingle runs the Signal you already have installed inside its own app, and never changes Signal's files. It isn't made, endorsed or supported by Signal.
 
-**Early days.** Linking, messaging, themes and custom CSS work. Privacy features and plugins come next.
+> [!WARNING]
+> This is an early version. Signal could restrict accounts that use modified clients, so use a spare number if you can.
 
-## Run it
+## Install
 
-Install [Signal Desktop](https://signal.org/download/) and Node 24, then:
+You need [Signal Desktop](https://signal.org/download/), [Git](https://git-scm.com) and [Node 24](https://nodejs.org).
 
 ```sh
+git clone https://github.com/hippogriff101/mingle
+cd mingle
 npm install
 npm start
 ```
 
-Scan the code with your phone to link Mingle as a new device. It keeps its own profile, separate from Signal's. Linking and messaging have only been tested on Windows so far.
+Then scan the code with your phone to link Mingle as a new device. Your chats in the official app stay separate.
+
+**To update:** quit Mingle, then run `git pull`, `npm install` and `npm start`. Keep the official Signal app updated too, as Mingle uses it.
 
 ## Themes
 
-Open **Settings > Mingle** in the app, or press `Ctrl+Alt+,` (`Cmd+Option+,` on Mac). Pick a theme, import one, or write CSS that applies as you type. A theme is a JSON file:
+Open **Settings > Mingle**, or press `Ctrl+Alt+,` (`Cmd+Option+,` on Mac). Pick a theme, import one, or write your own CSS and see it as you type.
 
-```jsonc
+A theme is a JSON file. Only `name` is required:
+
+```json
 {
   "name": "Midnight",
-  "mode": "dark", // optional: only apply in Signal's dark or light mode
+  "mode": "dark",
   "vars": { "--axo-color-surface-primary": "#0d1020" },
-  "css": ".NavTabs { opacity: 0.9; }" // optional
+  "css": ".NavTabs { opacity: 0.9; }"
 }
 ```
 
-Themes can't load anything from the internet, so they can't leak your messages.
+`mode` limits a theme to Signal's `dark` or `light` mode. Themes can't load anything from the internet, so they can't leak your messages.
 
-## If something breaks
+## Known issues
 
-Mingle starts in safe mode, without themes or CSS, after two failed launches in a row. To force it: `npm start -- --safe-mode`.
+- On Windows, clicking a notification opens the official Signal app instead of Mingle.
+- Linking and messaging have only been tested on Windows. Mingle starts and passes its checks on Mac, and Linux is untested.
 
-## Working on it
+## Help
 
-- `npm test` runs the unit tests.
-- `npm run check` boots Mingle with a throwaway profile and tests it. It never uses your account.
-- `npx electron scripts/make-icons.cjs` redraws the logo files in `src/brand`.
-- `npm run check:signal` checks that Mingle's patches and themes still fit your installed Signal. GitHub runs it daily on the latest release.
+- **Mingle won't start properly:** run `npm start -- --safe-mode` to turn off themes and CSS. This also happens by itself after two failed launches in a row.
+- **Mingle can't find Signal:** set `MINGLE_SIGNAL_ASAR` to the path of Signal's `app.asar`.
 
-## Good to know
+## Development
 
-- Signal could restrict accounts that use modified clients. Use a spare number if you can.
-- Mingle renames itself, not Signal: text about the Signal service, your account and safety warnings still says Signal.
-- On Windows, Mingle adds a Start menu shortcut and one registry entry (`HKCU\Software\Classes\AppUserModelId\dev.mingle.app`) so the taskbar and notifications show the right name and icon.
-- Signal's own updater is disabled inside Mingle. Keep the official app installed and updated.
-- Set `MINGLE_SIGNAL_ASAR` if Signal is installed somewhere unusual.
+| Command | What it does |
+| --- | --- |
+| `npm test` | Runs the unit tests |
+| `npm run check` | Starts Mingle with a throwaway profile and tests it |
+| `npm run check:signal` | Checks that Mingle still fits your version of Signal |
+| `npx electron scripts/make-icons.cjs` | Redraws the logo files |
+
+On Windows, Mingle also adds a Start menu shortcut and a registry entry (`HKCU\Software\Classes\AppUserModelId\dev.mingle.app`) for its name and icon.
 
 ## Credits
 
-Mingle was inspired by [Slick](https://github.com/3kh0/slick) by [3kh0](https://github.com/3kh0). Signal Desktop is made by [Signal](https://github.com/signalapp/Signal-Desktop).
+- **[Slick](https://github.com/3kh0/slick)** by [3kh0](https://github.com/3kh0) is the inspiration for Mingle.
+- **[Jacob Navaratne](https://github.com/JacobNavaratne)** helped with development and tested Mingle on Mac.
+- **[Signal Desktop](https://github.com/signalapp/Signal-Desktop)** is made by Signal.
 
-Licensed under AGPL-3.0.
+Mingle is made by [Freddie Yershon](https://github.com/hippogriff101) and licensed under [AGPL-3.0](LICENSE).
