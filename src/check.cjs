@@ -2,7 +2,9 @@
 const fs = require('node:fs');
 const http = require('node:http');
 const path = require('node:path');
-const { app, BrowserWindow } = require('electron');
+const { app, BrowserWindow, Menu, shell } = require('electron');
+
+const { NOTICE, REPO } = require('./brand.cjs');
 
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -73,8 +75,11 @@ async function run({ contents, settingsWindow }) {
     window.reduxActions.app.openInbox();
   })()`);
   await pause(500);
-  const opened = await settingsWindow.openPage();
+  // The shortcut must reach the page, as there is no menu for it.
+  const keys = { type: 'keyDown', keyCode: 'M', modifiers: [process.platform === 'darwin' ? 'meta' : 'control', 'alt'] };
+  contents.sendInputEvent(keys);
   await pause(1000);
+  results.noMenu = !Menu.getApplicationMenu().items.some(({ label, submenu }) => submenu.items.some(({ accelerator }) => accelerator === 'CmdOrCtrl+Alt+M') || (process.platform !== 'darwin' && label === 'Mingle'));
   const settingsPage = await inPage(`(async () => {
     const link = document.querySelector('.mingle-link button[aria-current=page]');
     const box = document.querySelector('textarea[aria-label="Custom CSS"]');
@@ -85,7 +90,27 @@ async function run({ contents, settingsWindow }) {
     await new Promise((resolve) => setTimeout(resolve, 800));
     return { width: box.offsetWidth, css: getComputedStyle(document.body).getPropertyValue('--mingle-check').trim() };
   })()`);
-  results.settingsPage = opened && settingsPage.width > 200 && settingsPage.css === 'page';
+  results.settingsPage = settingsPage.width > 200 && settingsPage.css === 'page';
+
+  const links = [];
+  shell.openExternal = async (url) => void links.push(url);
+  const [notice, x, y] = await inPage(`(() => {
+    const button = [...document.querySelectorAll('button')].find((item) => item.textContent === 'Open GitHub');
+    button.scrollIntoView({ block: 'center' });
+    const { left, top, width, height } = button.getBoundingClientRect();
+    return [document.body.innerText.includes(${JSON.stringify(NOTICE)}), left + width / 2, top + height / 2];
+  })()`);
+  // Send a real click, so this tests what a person would do.
+  const zoom = contents.getZoomFactor();
+  for (const type of ['mouseMove', 'mouseDown', 'mouseUp']) contents.sendInputEvent({ type, x: Math.round(x * zoom), y: Math.round(y * zoom), button: 'left', clickCount: 1 });
+  await pause(300);
+  const showAbout = (items) => items.forEach((item) => (item.label === 'About Mingle' ? item.click() : item.submenu && showAbout(item.submenu.items)));
+  showAbout(Menu.getApplicationMenu().items);
+  await pause(2000);
+  const about = BrowserWindow.getAllWindows().find((window) => window.webContents.getURL().endsWith('about.html'));
+  const aboutNotice = await about?.webContents.executeJavaScript(`(document.querySelector('a[href="${REPO}"]')?.click(), document.getElementById('mingle-notice')?.textContent)`);
+  await pause(300);
+  results.modNotice = notice && aboutNotice === NOTICE && links.length === 2 && links.every((link) => link.replace(/\/$/, '') === REPO);
 
   const ok = Object.values(results).every(Boolean);
   console.log(`[mingle] check ${ok ? 'passed' : 'FAILED'} (${style.dark ? 'dark' : 'light'} mode)`, JSON.stringify(results));

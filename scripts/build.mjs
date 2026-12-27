@@ -1,4 +1,4 @@
-// Assembles a runnable Mingle in out/. Add --run to launch it or --check to test it.
+// Assembles a runnable Mingle in out/ (out-check/ for checks). Add --run to launch it or --check to test it.
 // Electron only reports isPackaged when its binary isn't called "electron", and
 // Signal uses its staging servers when unpackaged, so the binary gets renamed.
 import fs from 'node:fs';
@@ -8,9 +8,21 @@ import { execFileSync, spawnSync } from 'node:child_process';
 
 const NAME = 'mingle';
 const root = path.join(import.meta.dirname, '..');
-const outDir = path.join(root, 'out');
+// Checks get their own folder, so they can't disturb a Mingle that's open.
+const outDir = path.join(root, process.argv.includes('--check') ? 'out-check' : 'out');
 const dist = path.join(root, 'node_modules/electron/dist');
-fs.rmSync(outDir, { recursive: true, force: true });
+if (fs.existsSync(outDir)) {
+  // Windows refuses to rename a folder that's in use, which stops us deleting half of it.
+  const old = `${outDir}-old`;
+  try {
+    fs.rmSync(old, { recursive: true, force: true });
+    fs.renameSync(outDir, old);
+  } catch (error) {
+    console.error(`Could not replace ${outDir}. Close Mingle first, then try again. (${error.code})`);
+    process.exit(1);
+  }
+  fs.rmSync(old, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+}
 
 let resources;
 let binary;

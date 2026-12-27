@@ -1,4 +1,6 @@
 // The Mingle page inside Signal's settings. `ui` holds Signal's own components.
+const { NOTICE, REPO } = require('../brand.cjs');
+
 const TEXTAREA = {
   gridColumn: '1 / -1', // Signal's lists are grids
   boxSizing: 'border-box',
@@ -12,6 +14,9 @@ const TEXTAREA = {
   color: 'inherit',
   font: '13px/1.5 ui-monospace, Consolas, monospace',
 };
+
+// Signal opens links like this in the browser. window.open does nothing here.
+const openLink = (href) => Object.assign(document.createElement('a'), { href, target: '_blank', rel: 'noreferrer' }).click();
 
 function pickFile(onText) {
   const input = Object.assign(document.createElement('input'), { type: 'file', accept: '.json' });
@@ -108,6 +113,12 @@ function createSettings(call) {
           h(
             Section,
             { label: 'About' },
+            h(Row, { label: 'Mingle is a mod', description: NOTICE }),
+            h(Row, {
+              label: 'Source code',
+              description: REPO.replace('https://', ''),
+              action: h(Button, { variant: 'subtle-secondary', onClick: () => openLink(REPO) }, 'Open GitHub'),
+            }),
             h(Row, { label: 'Running on Signal', action: state.signalVersion }),
             off.length > 0 && h(Row, { label: 'Not working with this version of Signal', description: off.join(', ') })
           )

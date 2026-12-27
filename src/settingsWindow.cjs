@@ -1,5 +1,5 @@
 const path = require('node:path');
-const { BrowserWindow, Menu, MenuItem, ipcMain, nativeTheme } = require('electron');
+const { BrowserWindow, ipcMain, nativeTheme } = require('electron');
 const { appIcon } = require('./brand.cjs');
 
 function installSettingsWindow({ getState, handlers, getPage, openPage }) {
@@ -39,17 +39,8 @@ function installSettingsWindow({ getState, handlers, getPage, openPage }) {
     return window.loadFile(path.join(__dirname, 'ui/settings.html'));
   };
 
-  const setMenu = Menu.setApplicationMenu.bind(Menu);
-  Menu.setApplicationMenu = (menu) => {
-    menu?.append(
-      new MenuItem({
-        label: 'Mingle',
-        submenu: [{ label: 'Settings…', accelerator: 'CmdOrCtrl+Alt+M', click: async () => (await openPage()) || openWindow() }],
-      })
-    );
-    setMenu(menu);
-  };
-  return { openWindow, openPage, contents: () => window?.webContents };
+  const open = async () => (await openPage()) || openWindow();
+  return { open, openWindow, openPage, contents: () => window?.webContents };
 }
 
 module.exports = { installSettingsWindow };

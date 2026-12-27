@@ -129,11 +129,17 @@ function start() {
   });
 
   app.on('web-contents-created', (_event, contents) => {
+    contents.on('before-input-event', (event, { type, code, alt, control, meta }) => {
+      if (contents !== page || type !== 'keyDown' || code !== 'KeyM' || !alt || !(process.platform === 'darwin' ? meta : control)) return;
+      event.preventDefault();
+      settingsWindow.open();
+    });
     contents.on('dom-ready', async () => {
       const { protocol, pathname } = new URL(contents.getURL());
       const name = path.basename(pathname);
       if (protocol !== 'file:') return;
       if (!safeMode && ['background.html', 'loading.html', 'about.html'].includes(name)) contents.insertCSS(brand.CSS).catch(() => {});
+      if (!safeMode && name === 'about.html') contents.executeJavaScript(brand.aboutScript(signalVersion)).catch((error) => console.error('[mingle] could not update the About window', error));
       if (name !== 'background.html') return;
       page = contents;
       cssKey = undefined;

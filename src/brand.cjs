@@ -4,6 +4,8 @@ const path = require('node:path');
 const { execFile } = require('node:child_process');
 
 const APP_ID = 'dev.mingle.app';
+const REPO = 'https://github.com/hippogriff101/mingle';
+const NOTICE = 'Mingle is an unofficial mod for Signal Desktop. It isn’t made, endorsed or supported by Signal.';
 const brandDir = path.join(__dirname, 'brand');
 
 const IMAGES = {
@@ -49,6 +51,19 @@ const CSS = `
 .mingle-link .axo-symbol-icon { width: 18px; height: 18px; flex: none; background: currentColor; -webkit-mask: url("${dataUrl('mark.svg')}") center / contain no-repeat; }
 .mingle-link .axo-symbol-icon > * { visibility: hidden; }`;
 
+// Adds the notice to Signal's About window, once its page has drawn.
+const aboutScript = (signalVersion) => `(async () => {
+  let title;
+  for (let tries = 0; tries < 50 && !(title = document.querySelector('.About__Title')); tries++) await new Promise((resolve) => setTimeout(resolve, 50));
+  if (!title) return;
+  const add = (after, tag, props) => (after.after(Object.assign(document.createElement(tag), props)), after.nextElementSibling);
+  const notice = add(title, 'p', { id: 'mingle-notice', textContent: ${JSON.stringify(NOTICE)} });
+  notice.style.cssText = 'max-width: 340px; margin: 8px 0; text-align: center;';
+  add(notice, 'a', { href: ${JSON.stringify(REPO)}, textContent: ${JSON.stringify(REPO.replace('https://', ''))} }).style.marginBottom = '12px';
+  const version = [...document.querySelectorAll('.About__Body')].find((element) => element.textContent === ${JSON.stringify(signalVersion)});
+  if (version) version.textContent = 'Running on Signal ' + version.textContent;
+})()`;
+
 function brandText(key, text) {
   return text && TEXT.has(key) ? text.replace(/Signal[ -]Desktop|Signal/g, 'Mingle') : text;
 }
@@ -73,4 +88,4 @@ function registerWithWindows() {
     execFile('reg', ['add', key, '/v', name, '/d', value, '/f'], { windowsHide: true }, (error) => error && console.error('[mingle] could not register with Windows', error.message));
 }
 
-module.exports = { registerWithWindows, APP_ID, IMAGES, TEXT, CSS, brandText, brandFiles, appIcon, trayIcon };
+module.exports = { REPO, NOTICE, aboutScript, registerWithWindows, APP_ID, IMAGES, TEXT, CSS, brandText, brandFiles, appIcon, trayIcon };
