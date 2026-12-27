@@ -1,0 +1,120 @@
+// The Mingle page inside Signal's settings. `ui` holds Signal's own components.
+const TEXTAREA = {
+  gridColumn: '1 / -1', // Signal's lists are grids
+  boxSizing: 'border-box',
+  width: '100%',
+  minHeight: 220,
+  padding: 12,
+  border: 0,
+  outline: 0,
+  resize: 'vertical',
+  background: 'none',
+  color: 'inherit',
+  font: '13px/1.5 ui-monospace, Consolas, monospace',
+};
+
+function pickFile(onText) {
+  const input = Object.assign(document.createElement('input'), { type: 'file', accept: '.json' });
+  input.addEventListener('change', async () => input.files[0] && onText(await input.files[0].text()));
+  input.click();
+}
+
+function createSettings(call) {
+  return function MingleSettings({ ui }) {
+    const { React, Page, Sections, Section, Select, Row, Button } = ui;
+    const h = React.createElement;
+    const [state, setState] = React.useState();
+    const [css, setCss] = React.useState('');
+    const [error, setError] = React.useState('');
+    const unsaved = React.useRef();
+
+    const run = async (channel, arg) => {
+      setError('');
+      try {
+        const next = await call(channel, arg);
+        setState(next);
+        if (!unsaved.current) setCss(next.customCss);
+      } catch (problem) {
+        setError(problem.message.replace(/^Error invoking remote method '[^']+': (\w*Error: )?/, ''));
+      }
+    };
+    const saveCss = () => {
+      if (!unsaved.current) return;
+      const { timer, text } = unsaved.current;
+      clearTimeout(timer);
+      unsaved.current = undefined;
+      return run('setCss', text);
+    };
+    React.useEffect(() => {
+      run('state');
+      return () => void saveCss();
+    }, []);
+    if (!state) return null;
+
+    const theme = state.themes.find(({ id }) => id === state.theme);
+    const off = state.patches.filter(({ ok }) => !ok).map(({ id }) => id);
+    return h(
+      Page.Root,
+      null,
+      h(Page.Header, null, h(Page.Label, null, 'Mingle')),
+      h(
+        Page.Content,
+        null,
+        h(
+          Sections,
+          null,
+          h(
+            Section,
+            { label: 'Themes', footerDescription: error ? h('span', { role: 'alert', style: { color: 'var(--axo-color-label-destructive)' } }, error) : undefined },
+            h(Select, {
+              symbol: 'palette',
+              label: 'Theme',
+              placeholder: '',
+              value: theme?.id ?? 'none',
+              onValueChange: (id) => run('setTheme', id),
+              options: [
+                { label: 'None', value: 'none' },
+                ...state.themes.map(({ id, name, mode }) => ({ label: mode ? `${name} (${mode} mode only)` : name, value: id })),
+              ],
+            }),
+            h(Row, {
+              label: 'Import a theme',
+              description: 'Add a theme from a JSON file',
+              action: h(Button, { variant: 'subtle-secondary', onClick: () => pickFile((text) => run('importTheme', text)) }, 'Import'),
+            }),
+            theme?.builtIn === false &&
+              h(Row, {
+                label: `Remove ${theme.name}`,
+                action: h(Button, { variant: 'subtle-destructive', onClick: () => run('removeTheme', theme.id) }, 'Remove'),
+              })
+          ),
+          h(
+            Section,
+            { label: 'Custom CSS', footerDescription: 'Changes apply as you type.' },
+            h('textarea', {
+              'aria-label': 'Custom CSS',
+              spellCheck: false,
+              placeholder: '.NavTabs { opacity: 0.9; }',
+              style: TEXTAREA,
+              value: css,
+              onChange: ({ target: { value } }) => {
+                setCss(value);
+                clearTimeout(unsaved.current?.timer);
+                unsaved.current = { text: value, timer: setTimeout(saveCss, 300) };
+              },
+              onBlur: saveCss,
+            })
+          ),
+          h(
+            Section,
+            { label: 'About' },
+            h(Row, { label: 'Running on Signal', action: state.signalVersion }),
+            off.length > 0 && h(Row, { label: 'Not working with this version of Signal', description: off.join(', ') })
+          )
+        )
+      )
+    );
+  };
+}
+
+module.exports = { createSettings };

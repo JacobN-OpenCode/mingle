@@ -17,7 +17,7 @@ Scan the code with your phone to link Mingle as a new device. It keeps its own p
 
 ## Themes
 
-Open **Mingle > Settings** from the menu, or press `Ctrl+Alt+M` (`Cmd+Option+M` on Mac). Pick a theme, import one, or write CSS that applies as you type. A theme is a JSON file:
+Open **Settings > Mingle** in the app, or press `Ctrl+Alt+M` (`Cmd+Option+M` on Mac). Pick a theme, import one, or write CSS that applies as you type. A theme is a JSON file:
 
 ```jsonc
 {
@@ -38,11 +38,14 @@ Mingle starts in safe mode, without themes or CSS, after two failed launches in 
 
 - `npm test` runs the unit tests.
 - `npm run check` boots Mingle with a throwaway profile and tests it. It never uses your account.
+- `npx electron scripts/make-icons.cjs` redraws the logo files in `src/brand`.
 - `npm run check:signal` checks that Mingle's patches and themes still fit your installed Signal. GitHub runs it daily on the latest release.
 
 ## Good to know
 
 - Signal could restrict accounts that use modified clients. Use a spare number if you can.
+- Mingle renames itself, not Signal: text about the Signal service, your account and safety warnings still says Signal.
+- On Windows, Mingle adds one registry entry (`HKCU\Software\Classes\AppUserModelId\dev.mingle.app`) so its notifications show the right name and icon.
 - Signal's own updater is disabled inside Mingle. Keep the official app installed and updated.
 - Set `MINGLE_SIGNAL_ASAR` if Signal is installed somewhere unusual.
 

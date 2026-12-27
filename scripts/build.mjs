@@ -24,8 +24,11 @@ if (process.platform === 'darwin') {
   const set = (key, value) => execFileSync('plutil', ['-replace', key, '-string', value, plist]);
   set('CFBundleExecutable', NAME);
   set('CFBundleIdentifier', 'dev.mingle.app');
-  set('CFBundleDisplayName', NAME);
+  set('CFBundleName', 'Mingle');
+  set('CFBundleDisplayName', 'Mingle');
+  set('CFBundleIconFile', 'mingle.icns');
   resources = path.join(bundle, 'Contents/Resources');
+  fs.copyFileSync(path.join(root, 'src/brand/icon.icns'), path.join(resources, 'mingle.icns'));
 } else {
   fs.cpSync(dist, outDir, { recursive: true });
   const ext = process.platform === 'win32' ? '.exe' : '';

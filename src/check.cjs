@@ -1,5 +1,7 @@
 // Boot checks, run by `npm run check`.
+const fs = require('node:fs');
 const http = require('node:http');
+const path = require('node:path');
 const { app, BrowserWindow } = require('electron');
 
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -19,6 +21,15 @@ async function run({ contents, settingsWindow }) {
   results.customCss = style.custom === 'ok';
   // Midnight is a dark theme, so it must apply in dark mode and only then.
   results.theme = (style.surface === '#0d1020') === style.dark;
+
+  const text = (key) => inPage(`window.SignalContext.i18n('icu:${key}')`);
+  const logo = await inPage(`fetch('images/signal-logo.svg').then((response) => response.text())`).catch(() => '');
+  results.branding =
+    BrowserWindow.fromWebContents(contents).getTitle() === 'Mingle' &&
+    (await text('signalDesktop')) === 'Mingle' &&
+    // Warnings about the Signal service must not change.
+    (await text('Install__scan-this-code')).includes('Signal') &&
+    logo === fs.readFileSync(path.join(__dirname, 'brand/mark.svg'), 'utf8');
 
   // CSS that can load remote URLs could leak what's on screen.
   let requests = 0;
@@ -43,7 +54,7 @@ async function run({ contents, settingsWindow }) {
   control.destroy();
   server.close();
 
-  await settingsWindow.open();
+  await settingsWindow.openWindow();
   await pause(300);
   const ui = await settingsWindow.contents().executeJavaScript(`(async () => {
     const before = document.getElementById('theme').value;
@@ -53,6 +64,28 @@ async function run({ contents, settingsWindow }) {
   })()`);
   results.settingsWindow = ui.before === 'midnight' && ui.theme === 'none' && ui.refused;
   results.liveUpdate = (await inPage(`getComputedStyle(document.body).getPropertyValue('--axo-color-surface-primary')`)).trim() !== '#0d1020';
+
+  // Signal only has settings once linked, so give this throwaway profile a made-up account.
+  await inPage(`(() => {
+    const id = '11111111-1111-4111-8111-111111111111';
+    window.reduxActions.user.userChanged({ ourConversationId: id, ourAci: id });
+    window.reduxActions.conversations.conversationsUpdated([{ id, serviceId: id, type: 'direct', title: 'Test', color: 'A120', acceptedMessageRequest: true, isMe: true, badges: [], sharedGroupNames: [] }]);
+    window.reduxActions.app.openInbox();
+  })()`);
+  await pause(500);
+  const opened = await settingsWindow.openPage();
+  await pause(1000);
+  const settingsPage = await inPage(`(async () => {
+    const link = document.querySelector('.mingle-link button[aria-current=page]');
+    const box = document.querySelector('textarea[aria-label="Custom CSS"]');
+    if (!link || !box) return {};
+    const setValue = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set;
+    setValue.call(box, 'body { --mingle-check: page; }');
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+    await new Promise((resolve) => setTimeout(resolve, 800));
+    return { width: box.offsetWidth, css: getComputedStyle(document.body).getPropertyValue('--mingle-check').trim() };
+  })()`);
+  results.settingsPage = opened && settingsPage.width > 200 && settingsPage.css === 'page';
 
   const ok = Object.values(results).every(Boolean);
   console.log(`[mingle] check ${ok ? 'passed' : 'FAILED'} (${style.dark ? 'dark' : 'light'} mode)`, JSON.stringify(results));

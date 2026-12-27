@@ -2,11 +2,12 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const Module = require('node:module');
-const { app, dialog } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain } = require('electron');
 const { findAsar } = require('./signal.cjs');
 const { patches, applyPatches } = require('./patches.cjs');
 const { openSettings } = require('./settings.cjs');
 const { openThemes, themeToCss } = require('./themes.cjs');
+const brand = require('./brand.cjs');
 const { installSettingsWindow } = require('./settingsWindow.cjs');
 
 // Set by `npm run check` to a throwaway profile, so checks never touch a linked account.
@@ -46,11 +47,31 @@ function start() {
   if (safeMode) console.log('[mingle] safe mode');
 
   const patchResults = [];
+  const addResults = (results) => {
+    for (const result of results) {
+      const index = patchResults.findIndex(({ id }) => id === result.id);
+      patchResults.splice(index < 0 ? patchResults.length : index, 1, result);
+      if (!result.ok) console.error(`[mingle] patch "${result.id}" is off (${result.off})`);
+    }
+  };
+  // Used by the patched code.
+  globalThis.mingle = {
+    appId: brand.APP_ID,
+    icon: brand.appIcon(),
+    tray: brand.trayIcon,
+    text: brand.brandText,
+    files: (handler) => brand.brandFiles(asar, handler),
+    preload: path.join(__dirname, 'page/preload.cjs'),
+  };
+  if (!checking && !safeMode) brand.registerWithWindows();
+  ipcMain.on('mingle:page', (event) => (event.returnValue = { asar, safeMode }));
+  ipcMain.on('mingle:page-patches', (_event, results) => addResults(results));
+
   const compile = Module.prototype._compile;
   Module.prototype._compile = function (source, filename, ...rest) {
     const file = path.relative(asar, filename).replaceAll('\\', '/');
     const patched = applyPatches(file, source, { safeMode });
-    patchResults.push(...patched.results);
+    addResults(patched.results);
     return compile.call(this, patched.source, filename, ...rest);
   };
 
@@ -68,7 +89,19 @@ function start() {
       if (old) await page.removeInsertedCSS(old);
     }).catch((error) => console.error('[mingle] could not apply CSS', error)));
 
+  // Before linking, and in safe mode, Signal has no settings page to add to.
+  const openPage = async () => {
+    if (!page || page.isDestroyed() || !patchResults.some(({ id, ok }) => id === 'settings-page' && ok)) return false;
+    const opened = await inSignal(
+      page,
+      `window.reduxStore?.getState().app.appView === 'Inbox' && (window.reduxActions.nav.changeLocation({ tab: 'Settings', details: { page: 'Mingle' } }), true)`
+    ).catch(() => false);
+    if (opened) BrowserWindow.fromWebContents(page)?.show();
+    return opened;
+  };
   const settingsWindow = installSettingsWindow({
+    getPage: () => page,
+    openPage,
     getState: () => {
       const { theme, customCss } = settings.get();
       const list = themes.list().map(({ id, name, mode, builtIn }) => ({ id, name, mode, builtIn }));
@@ -97,7 +130,11 @@ function start() {
 
   app.on('web-contents-created', (_event, contents) => {
     contents.on('dom-ready', async () => {
-      if (path.basename(new URL(contents.getURL()).pathname) !== 'background.html') return;
+      const { protocol, pathname } = new URL(contents.getURL());
+      const name = path.basename(pathname);
+      if (protocol !== 'file:') return;
+      if (!safeMode && ['background.html', 'loading.html', 'about.html'].includes(name)) contents.insertCSS(brand.CSS).catch(() => {});
+      if (name !== 'background.html') return;
       page = contents;
       cssKey = undefined;
       await applyCss();
@@ -116,12 +153,12 @@ function start() {
   if (missing) throw new Error(`Signal loaded without the required patch "${missing.id}"`);
 }
 
+// 999 is the isolated world Electron runs preloads in.
+const inSignal = (contents, code) => contents.executeJavaScriptInIsolatedWorld(999, [{ code }]);
+
 async function waitForSignal(contents) {
   for (let tries = 0; tries < 60 && !contents.isDestroyed(); tries++) {
-    // 999 is the isolated world Electron runs preloads in.
-    const ready = await contents
-      .executeJavaScriptInIsolatedWorld(999, [{ code: `typeof window.reduxStore?.getState === 'function' && document.body.innerText.length > 40` }])
-      .catch(() => false);
+    const ready = await inSignal(contents, `typeof window.reduxStore?.getState === 'function' && document.body.innerText.length > 40`).catch(() => false);
     if (ready) return true;
     await new Promise((resolve) => setTimeout(resolve, 500));
   }
