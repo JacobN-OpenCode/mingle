@@ -100,10 +100,19 @@ async function run({ contents, settingsWindow }) {
       return [Math.round(left + width / 2), Math.round(top + height / 2)];
     })()`);
     for (const type of ['mouseDown', 'mouseUp']) contents.sendInputEvent({ type, x, y, button: 'left', clickCount: 1 });
-    await pause(500);
-    const off = await inPage(`[...document.querySelectorAll('[role=option]')].find((option) => option.textContent.startsWith('Midnight'))?.hasAttribute('data-disabled')`);
+    // Undefined means the menu never opened.
+    const off = await inPage(`(async () => {
+      for (let tries = 0; tries < 50; tries++) {
+        const option = [...document.querySelectorAll('[role=option]')].find(({ textContent }) => textContent.startsWith('Midnight'));
+        if (option) return option.hasAttribute('data-disabled');
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+    })()`);
     contents.sendInputEvent({ type: 'keyDown', keyCode: 'Escape' });
-    await pause(500);
+    await inPage(`(async () => {
+      for (let tries = 0; tries < 50 && document.querySelector('[role=option]'); tries++) await new Promise((resolve) => setTimeout(resolve, 100));
+    })()`);
+    await pause(200);
     return off;
   };
   const source = nativeTheme.themeSource;
@@ -112,7 +121,9 @@ async function run({ contents, settingsWindow }) {
   const offInLight = await midnightOff();
   nativeTheme.themeSource = 'dark';
   await pause(500);
-  results.themeModes = offInLight === true && (await midnightOff()) === false;
+  const offInDark = await midnightOff();
+  results.themeModes = offInLight === true && offInDark === false;
+  if (!results.themeModes) console.error('[mingle] Midnight off in light, dark:', offInLight, offInDark);
   nativeTheme.themeSource = source;
 
   const loginSwitch = await inPage(`(async () => {

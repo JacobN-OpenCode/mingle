@@ -25,6 +25,22 @@ if (fs.existsSync(outDir)) {
   fs.rmSync(old, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 }
 
+// Windows shows the program's own icon and name in the taskbar and Task Manager.
+async function brandExe(file) {
+  const { NtExecutable, NtExecutableResource, Data, Resource } = await import('resedit');
+  const exe = NtExecutable.from(fs.readFileSync(file), { ignoreCert: true });
+  const res = NtExecutableResource.from(exe);
+  const { icons } = Data.IconFile.from(fs.readFileSync(path.join(root, 'src/brand/icon.ico')));
+  for (const { id, lang } of Resource.IconGroupEntry.fromEntries(res.entries))
+    Resource.IconGroupEntry.replaceIconsForResource(res.entries, id, lang, icons.map(({ data }) => data));
+  const [info] = Resource.VersionInfo.fromEntries(res.entries);
+  for (const lang of info.getAllLanguagesForStringValues())
+    info.setStringValues(lang, { FileDescription: 'Mingle', ProductName: 'Mingle', InternalName: NAME, OriginalFilename: `${NAME}.exe` });
+  info.outputToResourceEntries(res.entries);
+  res.outputResource(exe);
+  fs.writeFileSync(file, Buffer.from(exe.generate()));
+}
+
 let resources;
 let binary;
 if (process.platform === 'darwin') {
@@ -50,6 +66,7 @@ if (process.platform === 'darwin') {
   const ext = process.platform === 'win32' ? '.exe' : '';
   binary = path.join(outDir, NAME + ext);
   fs.renameSync(path.join(outDir, `electron${ext}`), binary);
+  if (ext) await brandExe(binary);
   resources = path.join(outDir, 'resources');
 }
 
