@@ -1,0 +1,46 @@
+// Assembles a runnable Mingle in out/. Pass --run to launch it afterwards.
+// Electron only reports isPackaged when its binary isn't called "electron", and
+// Signal uses its staging servers when unpackaged, so the binary gets renamed.
+import fs from 'node:fs';
+import path from 'node:path';
+import { execFileSync, spawnSync } from 'node:child_process';
+
+const NAME = 'mingle';
+const root = path.join(import.meta.dirname, '..');
+const outDir = path.join(root, 'out');
+const dist = path.join(root, 'node_modules/electron/dist');
+fs.rmSync(outDir, { recursive: true, force: true });
+
+let resources;
+let binary;
+if (process.platform === 'darwin') {
+  const bundle = path.join(outDir, `${NAME}.app`);
+  fs.mkdirSync(outDir, { recursive: true });
+  execFileSync('cp', ['-R', path.join(dist, 'Electron.app'), bundle]);
+  binary = path.join(bundle, 'Contents/MacOS', NAME);
+  fs.renameSync(path.join(bundle, 'Contents/MacOS/Electron'), binary);
+  const plist = path.join(bundle, 'Contents/Info.plist');
+  const set = (key, value) => execFileSync('plutil', ['-replace', key, '-string', value, plist]);
+  set('CFBundleExecutable', NAME);
+  set('CFBundleIdentifier', 'dev.mingle.app');
+  set('CFBundleDisplayName', NAME);
+  resources = path.join(bundle, 'Contents/Resources');
+} else {
+  fs.cpSync(dist, outDir, { recursive: true });
+  const ext = process.platform === 'win32' ? '.exe' : '';
+  binary = path.join(outDir, NAME + ext);
+  fs.renameSync(path.join(outDir, `electron${ext}`), binary);
+  resources = path.join(outDir, 'resources');
+}
+
+const app = path.join(resources, 'app');
+fs.mkdirSync(app, { recursive: true });
+fs.cpSync(path.join(root, 'src'), app, { recursive: true });
+fs.writeFileSync(path.join(app, 'package.json'), JSON.stringify({ name: NAME, version: '0.0.0', main: 'main.cjs' }));
+
+if (process.platform === 'darwin') {
+  // Editing the bundle breaks its signature, and Apple Silicon refuses unsigned code.
+  execFileSync('codesign', ['--force', '--deep', '--sign', '-', path.join(outDir, `${NAME}.app`)]);
+}
+console.log(`Built ${binary}`);
+if (process.argv.includes('--run')) process.exit(spawnSync(binary, { stdio: 'inherit' }).status ?? 1);
