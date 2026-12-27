@@ -81,9 +81,26 @@ function brandFiles(asar, handler) {
 const appIcon = () => path.join(brandDir, process.platform === 'win32' ? 'icon.ico' : 'icon.png');
 const trayIcon = (name) => path.join(brandDir, 'tray', name);
 
-// Gives notifications the name and icon of Mingle. Adds one registry entry for the current user.
+// Windows takes the taskbar and notification name and icon from a Start menu shortcut with the
+// app's ID. Without one, Electron makes its own, called "Electron".
 function registerWithWindows() {
   if (process.platform !== 'win32') return;
+  const { app, shell } = require('electron');
+  const programs = path.join(app.getPath('appData'), 'Microsoft/Windows/Start Menu/Programs');
+  const saved = shell.writeShortcutLink(path.join(programs, 'Mingle.lnk'), 'create', {
+    target: process.execPath,
+    cwd: path.dirname(process.execPath),
+    description: 'Unofficial mod for Signal Desktop',
+    icon: appIcon(),
+    iconIndex: 0,
+    appUserModelId: APP_ID,
+  });
+  if (!saved) return console.error('[mingle] could not create the Start menu shortcut');
+  const old = path.join(programs, 'Electron.lnk');
+  try {
+    if (shell.readShortcutLink(old).appUserModelId === APP_ID) fs.rmSync(old);
+  } catch {} // There isn't one.
+
   const key = `HKCU\\Software\\Classes\\AppUserModelId\\${APP_ID}`;
   for (const [name, value] of [['DisplayName', 'Mingle'], ['IconUri', path.join(brandDir, 'icon.png')]])
     execFile('reg', ['add', key, '/v', name, '/d', value, '/f'], { windowsHide: true }, (error) => error && console.error('[mingle] could not register with Windows', error.message));

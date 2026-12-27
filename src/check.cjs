@@ -76,10 +76,10 @@ async function run({ contents, settingsWindow }) {
   })()`);
   await pause(500);
   // The shortcut must reach the page, as there is no menu for it.
-  const keys = { type: 'keyDown', keyCode: 'M', modifiers: [process.platform === 'darwin' ? 'meta' : 'control', 'alt'] };
+  const keys = { type: 'keyDown', keyCode: ',', modifiers: [process.platform === 'darwin' ? 'meta' : 'control', 'alt'] };
   contents.sendInputEvent(keys);
   await pause(1000);
-  results.noMenu = !Menu.getApplicationMenu().items.some(({ label, submenu }) => submenu.items.some(({ accelerator }) => accelerator === 'CmdOrCtrl+Alt+M') || (process.platform !== 'darwin' && label === 'Mingle'));
+  results.noMenu = !Menu.getApplicationMenu().items.some(({ label, submenu }) => submenu.items.some(({ accelerator }) => accelerator === 'CmdOrCtrl+Alt+,') || (process.platform !== 'darwin' && label === 'Mingle'));
   const settingsPage = await inPage(`(async () => {
     const link = document.querySelector('.mingle-link button[aria-current=page]');
     const box = document.querySelector('textarea[aria-label="Custom CSS"]');
@@ -91,6 +91,39 @@ async function run({ contents, settingsWindow }) {
     return { width: box.offsetWidth, css: getComputedStyle(document.body).getPropertyValue('--mingle-check').trim() };
   })()`);
   results.settingsPage = settingsPage.width > 200 && settingsPage.css === 'page';
+
+  // Themes for the other mode can't be picked, and the list follows a mode change.
+  const { nativeTheme } = require('electron');
+  const midnightOff = async () => {
+    const [x, y] = await inPage(`(() => {
+      const { left, top, width, height } = document.querySelector('main [role=combobox]').getBoundingClientRect();
+      return [Math.round(left + width / 2), Math.round(top + height / 2)];
+    })()`);
+    for (const type of ['mouseDown', 'mouseUp']) contents.sendInputEvent({ type, x, y, button: 'left', clickCount: 1 });
+    await pause(500);
+    const off = await inPage(`[...document.querySelectorAll('[role=option]')].find((option) => option.textContent.startsWith('Midnight'))?.hasAttribute('data-disabled')`);
+    contents.sendInputEvent({ type: 'keyDown', keyCode: 'Escape' });
+    await pause(500);
+    return off;
+  };
+  const source = nativeTheme.themeSource;
+  nativeTheme.themeSource = 'light';
+  await pause(500);
+  const offInLight = await midnightOff();
+  nativeTheme.themeSource = 'dark';
+  await pause(500);
+  results.themeModes = offInLight === true && (await midnightOff()) === false;
+  nativeTheme.themeSource = source;
+
+  const loginSwitch = await inPage(`(async () => {
+    window.reduxActions.nav.changeLocation({ tab: 'Settings', details: { page: 'General' } });
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    const text = document.querySelector('main').innerText;
+    window.reduxActions.nav.changeLocation({ tab: 'Settings', details: { page: 'Mingle' } });
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    return [text.length > 0, text.includes(window.SignalContext.i18n('icu:autoLaunchDescription'))];
+  })()`);
+  results.noLoginSwitch = loginSwitch[0] && !loginSwitch[1];
 
   const links = [];
   shell.openExternal = async (url) => void links.push(url);

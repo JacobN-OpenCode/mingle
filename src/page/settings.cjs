@@ -25,6 +25,7 @@ function pickFile(onText) {
 }
 
 function createSettings(call) {
+  const darkMode = window.matchMedia('(prefers-color-scheme: dark)');
   return function MingleSettings({ ui }) {
     const { React, Page, Sections, Section, Select, Row, Button } = ui;
     const h = React.createElement;
@@ -32,6 +33,12 @@ function createSettings(call) {
     const [css, setCss] = React.useState('');
     const [error, setError] = React.useState('');
     const unsaved = React.useRef();
+    const [dark, setDark] = React.useState(darkMode.matches);
+    React.useEffect(() => {
+      const update = () => setDark(darkMode.matches);
+      darkMode.addEventListener('change', update);
+      return () => darkMode.removeEventListener('change', update);
+    }, []);
 
     const run = async (channel, arg) => {
       setError('');
@@ -57,6 +64,8 @@ function createSettings(call) {
     if (!state) return null;
 
     const theme = state.themes.find(({ id }) => id === state.theme);
+    const fits = ({ mode }) => !mode || (mode === 'dark') === dark;
+    const themeLabel = (item) => (fits(item) ? item.name : `${item.name} (${item.mode} mode only)`);
     const off = state.patches.filter(({ ok }) => !ok).map(({ id }) => id);
     return h(
       Page.Root,
@@ -76,10 +85,14 @@ function createSettings(call) {
               label: 'Theme',
               placeholder: '',
               value: theme?.id ?? 'none',
-              onValueChange: (id) => run('setTheme', id),
+              description: theme && !fits(theme) ? `${theme.name} only works in ${theme.mode} mode, so it’s off for now` : undefined,
+              onValueChange: (id) => {
+                setState({ ...state, theme: id }); // Don't flash the old theme while saving.
+                run('setTheme', id);
+              },
               options: [
                 { label: 'None', value: 'none' },
-                ...state.themes.map(({ id, name, mode }) => ({ label: mode ? `${name} (${mode} mode only)` : name, value: id })),
+                ...state.themes.map((item) => ({ label: themeLabel(item), value: item.id, disabled: !fits(item) })),
               ],
             }),
             h(Row, {

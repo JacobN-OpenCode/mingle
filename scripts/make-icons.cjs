@@ -9,10 +9,22 @@ const letter = 'M45 79V56.500a9.5 9.5 0 0 1 19 0V74M64 56.500a9.5 9.5 0 0 1 19 0
 const stroke = 'fill="none" stroke-linecap="round" stroke-linejoin="round"';
 const svg = (box, body, size = '') => `<svg xmlns="http://www.w3.org/2000/svg" ${size}viewBox="0 0 ${box}">${body}</svg>\n`;
 
-const disc = `<linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#9b6bff"/><stop offset="1" stop-color="#5b21d6"/></linearGradient><circle cx="64" cy="64" r="64" fill="url(#g)"/>`;
-const icon = svg('128 128', `${disc}<path d="${bubble}" fill="#fff"/><path d="${letter}" ${stroke} stroke="#6a32e6" stroke-width="9"/>`);
+// The rounded square Mac expects. Other shapes get a white border added around them.
+const tile = (half) => {
+  const points = Array.from({ length: 180 }, (_, step) => {
+    const angle = (step / 90) * Math.PI;
+    const side = (value) => (64 + half * Math.sign(value) * Math.abs(value) ** 0.4).toFixed(2);
+    return `${side(Math.cos(angle))} ${side(Math.sin(angle))}`;
+  });
+  return `<linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#9b6bff"/><stop offset="1" stop-color="#5b21d6"/></linearGradient><path d="M${points.join('L')}Z" fill="url(#g)"/>`;
+};
+const drawIcon = (half) =>
+  svg('128 128', `${tile(half)}<g transform="translate(64 64) scale(${(half / 64).toFixed(3)}) translate(-64 -64)"><path d="${bubble}" fill="#fff"/><path d="${letter}" ${stroke} stroke="#6a32e6" stroke-width="9"/></g>`);
+const icon = drawIcon(62);
+// Mac icons fill 824 of 1024 pixels.
+const macIcon = drawIcon(51.5);
 // The bubble is too fine at tray size.
-const small = svg('128 128', `${disc}<path d="M34 90V56a15 15 0 0 1 30 0v26M64 56a15 15 0 0 1 30 0v34" ${stroke} stroke="#fff" stroke-width="14"/>`);
+const small = svg('128 128', `${tile(64)}<path d="M34 90V56a15 15 0 0 1 30 0v26M64 56a15 15 0 0 1 30 0v34" ${stroke} stroke="#fff" stroke-width="14"/>`);
 const markBody = (color) =>
   `<mask id="m"><path d="${bubble}" fill="#fff"/><path d="${letter}" ${stroke} stroke="#000" stroke-width="9"/></mask><path d="M0 0h128v128H0z" fill="${color}" mask="url(#m)"/>`;
 const wordmark = (color) =>
@@ -59,16 +71,14 @@ function icns(images) {
 app.whenReady().then(async () => {
   const window = new BrowserWindow({ show: false });
   await window.loadURL('data:text/html,<canvas></canvas>');
-  // `inset` leaves the margin that Mac icons have.
-  const png = async (source, size, inset = 0) => {
+  const png = async (source, size) => {
     const url = await window.webContents.executeJavaScript(`(async () => {
       const image = new Image(${size}, ${size});
       image.src = 'data:image/svg+xml,' + ${JSON.stringify(encodeURIComponent(source.replace('<svg ', `<svg width="${size}" height="${size}" `)))};
       await image.decode();
       const canvas = document.querySelector('canvas');
       canvas.width = canvas.height = ${size};
-      const pad = ${size * inset};
-      canvas.getContext('2d').drawImage(image, pad, pad, ${size} - 2 * pad, ${size} - 2 * pad);
+      canvas.getContext('2d').drawImage(image, 0, 0, ${size}, ${size});
       return canvas.toDataURL('image/png');
     })()`);
     return Buffer.from(url.split(',')[1], 'base64');
@@ -86,7 +96,7 @@ app.whenReady().then(async () => {
   for (const size of [16, 24, 32, 48, 64, 256]) windows.push({ size, png: await png(size < 32 ? small : icon, size) });
   save('icon.ico', ico(windows));
   const mac = [];
-  for (const [type, size] of [['ic07', 128], ['ic08', 256], ['ic09', 512], ['ic10', 1024]]) mac.push({ type, png: await png(icon, size, 0.08) });
+  for (const [type, size] of [['ic07', 128], ['ic08', 256], ['ic09', 512], ['ic10', 1024]]) mac.push({ type, png: await png(macIcon, size) });
   save('icon.icns', icns(mac));
 
   // Same names as Signal's tray icons.

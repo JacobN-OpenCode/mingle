@@ -122,7 +122,7 @@ function start() {
       },
       removeTheme(id) {
         themes.remove(id);
-        settings.update({ theme: 'none' });
+        if (settings.get().theme === id) settings.update({ theme: 'none' });
         return applyCss();
       },
     },
@@ -130,7 +130,7 @@ function start() {
 
   app.on('web-contents-created', (_event, contents) => {
     contents.on('before-input-event', (event, { type, code, alt, control, meta }) => {
-      if (contents !== page || type !== 'keyDown' || code !== 'KeyM' || !alt || !(process.platform === 'darwin' ? meta : control)) return;
+      if (contents !== page || type !== 'keyDown' || code !== 'Comma' || !alt || !(process.platform === 'darwin' ? meta : control)) return;
       event.preventDefault();
       settingsWindow.open();
     });
@@ -147,6 +147,8 @@ function start() {
       if (!(await waitForSignal(contents))) return;
       settings.update({ failedBoots: 0 });
       console.log('[mingle] ready');
+      // Safe mode has no Mingle page, so show the window that explains it.
+      if (safeMode && !checking) settingsWindow.openWindow();
       if (checking) await require('./check.cjs').run({ contents, settingsWindow });
     });
   });

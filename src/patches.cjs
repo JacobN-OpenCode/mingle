@@ -77,6 +77,13 @@ const patches = [
     replace: ([all, jsx, Link, location, go]) =>
       `${all},(0,${jsx}.jsx)(\`div\`,{className:\`mingle-link\`,children:(0,${jsx}.jsx)(${Link},{symbol:\`palette\`,label:\`Mingle\`,current:${location}.page===\`Mingle\`,onClick:()=>${go}({page:\`Mingle\`})})})`,
   },
+  {
+    // Mingle leaves login startup to the official app, so this switch would do nothing.
+    id: 'hide-login-switch',
+    file: PAGE,
+    find: /\w+&&(?=\(0,\w+\.jsx\)\(\w+\.Root,\{label:\w+\(`icu:autoLaunchDescription`\))/g,
+    replace: '!1&&',
+  },
 ];
 
 function applyPatches(file, source, { safeMode = false, list = patches } = {}) {

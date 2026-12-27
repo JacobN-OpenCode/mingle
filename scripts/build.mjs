@@ -8,6 +8,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 
 const NAME = 'mingle';
 const root = path.join(import.meta.dirname, '..');
+const { version } = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
 // Checks get their own folder, so they can't disturb a Mingle that's open.
 const outDir = path.join(root, process.argv.includes('--check') ? 'out-check' : 'out');
 const dist = path.join(root, 'node_modules/electron/dist');
@@ -39,6 +40,9 @@ if (process.platform === 'darwin') {
   set('CFBundleName', 'Mingle');
   set('CFBundleDisplayName', 'Mingle');
   set('CFBundleIconFile', 'mingle.icns');
+  set('CFBundleShortVersionString', version);
+  set('CFBundleVersion', version);
+  set('LSApplicationCategoryType', 'public.app-category.social-networking');
   resources = path.join(bundle, 'Contents/Resources');
   fs.copyFileSync(path.join(root, 'src/brand/icon.icns'), path.join(resources, 'mingle.icns'));
 } else {
@@ -52,7 +56,7 @@ if (process.platform === 'darwin') {
 const app = path.join(resources, 'app');
 fs.mkdirSync(app, { recursive: true });
 fs.cpSync(path.join(root, 'src'), app, { recursive: true });
-fs.writeFileSync(path.join(app, 'package.json'), JSON.stringify({ name: NAME, version: '0.0.0', main: 'main.cjs' }));
+fs.writeFileSync(path.join(app, 'package.json'), JSON.stringify({ name: NAME, version, main: 'main.cjs' }));
 
 if (process.platform === 'darwin') {
   // Editing the bundle breaks its signature, and Apple Silicon refuses unsigned code.
