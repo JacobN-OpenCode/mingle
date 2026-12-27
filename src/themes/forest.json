@@ -1,0 +1,19 @@
+{
+  "name": "Forest",
+  "mode": "dark",
+  "vars": {
+    "--axo-color-surface-primary": "#0f1712",
+    "--axo-color-surface-secondary": "#142019",
+    "--axo-color-surface-message-incoming": "#1f3026",
+    "--axo-color-surface-message-outgoing": "#2f7d4f",
+    "--axo-color-legacy-conversation-header-bg": "#0f1712",
+    "--axo-color-legacy-signal-conversation-bg": "#0f1712",
+    "--axo-color-material-dialog": "#142019",
+    "--axo-color-label-primary": "#e6f0e9",
+    "--axo-color-label-secondary": "#9db5a5",
+    "--axo-color-border-primary": "#2b4033",
+    "--axo-color-fill-primary": "#1f3026",
+    "--axo-color-fill-accent": "#6fcf97",
+    "--axo-color-label-accent": "#6fcf97"
+  }
+}

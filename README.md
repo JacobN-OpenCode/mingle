@@ -2,7 +2,7 @@
 
 A client mod for Signal Desktop. It runs your installed Signal inside its own Electron, so Signal's files are never changed. Not affiliated with Signal.
 
-**Early proof of concept.** It boots, links as its own device, sends and receives messages, and injects CSS. Themes, plugins and privacy features come next.
+**Early days.** Linking, messaging, themes and custom CSS work. Privacy features and plugins come next.
 
 ## Run it
 
@@ -14,6 +14,31 @@ npm start
 ```
 
 Scan the code with your phone to link Mingle as a new device. It keeps its own profile, separate from Signal's. Linking and messaging have only been tested on Windows so far.
+
+## Themes
+
+Open **Mingle > Settings** from the menu, or press `Ctrl+Alt+M` (`Cmd+Option+M` on Mac). Pick a theme, import one, or write CSS that applies as you type. A theme is a JSON file:
+
+```jsonc
+{
+  "name": "Midnight",
+  "mode": "dark", // optional: only apply in Signal's dark or light mode
+  "vars": { "--axo-color-surface-primary": "#0d1020" },
+  "css": ".NavTabs { opacity: 0.9; }" // optional
+}
+```
+
+Themes can't load anything from the internet, so they can't leak your messages.
+
+## If something breaks
+
+Mingle starts in safe mode, without themes or CSS, after two failed launches in a row. To force it: `npm start -- --safe-mode`.
+
+## Working on it
+
+- `npm test` runs the unit tests.
+- `npm run check` boots Mingle with a throwaway profile and tests it. It never uses your account.
+- `npm run check:signal` checks that Mingle's patches and themes still fit your installed Signal. GitHub runs it daily on the latest release.
 
 ## Good to know
 

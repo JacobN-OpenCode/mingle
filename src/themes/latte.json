@@ -1,0 +1,19 @@
+{
+  "name": "Latte",
+  "mode": "light",
+  "vars": {
+    "--axo-color-surface-primary": "#fbf5ec",
+    "--axo-color-surface-secondary": "#f3e9da",
+    "--axo-color-surface-message-incoming": "#eadcc7",
+    "--axo-color-surface-message-outgoing": "#9a5b34",
+    "--axo-color-legacy-conversation-header-bg": "#fbf5ec",
+    "--axo-color-legacy-signal-conversation-bg": "#fbf5ec",
+    "--axo-color-material-dialog": "#f3e9da",
+    "--axo-color-label-primary": "#3b2a1e",
+    "--axo-color-label-secondary": "#75604f",
+    "--axo-color-border-primary": "#dcc9b0",
+    "--axo-color-fill-primary": "#eadcc7",
+    "--axo-color-fill-accent": "#9a5b34",
+    "--axo-color-label-accent": "#9a5b34"
+  }
+}

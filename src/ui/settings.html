@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'" />
+    <title>Mingle settings</title>
+    <link rel="stylesheet" href="settings.css" />
+  </head>
+  <body>
+    <p id="safe" role="status" hidden>Safe mode is on, so themes and custom CSS are paused. Restart Mingle to turn them back on.</p>
+    <label for="theme">Theme</label>
+    <div class="row">
+      <select id="theme"></select>
+      <button id="remove" hidden>Remove</button>
+      <button id="import">Import…</button>
+      <input id="file" type="file" accept=".json" hidden />
+    </div>
+    <label for="css">Custom CSS</label>
+    <textarea id="css" spellcheck="false" placeholder="Changes apply as you type"></textarea>
+    <p id="error" role="alert"></p>
+    <footer id="about"></footer>
+    <script src="settings.js"></script>
+  </body>
+</html>

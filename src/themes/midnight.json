@@ -1,0 +1,19 @@
+{
+  "name": "Midnight",
+  "mode": "dark",
+  "vars": {
+    "--axo-color-surface-primary": "#0d1020",
+    "--axo-color-surface-secondary": "#12162b",
+    "--axo-color-surface-message-incoming": "#1d2340",
+    "--axo-color-surface-message-outgoing": "#4c5fd7",
+    "--axo-color-legacy-conversation-header-bg": "#0d1020",
+    "--axo-color-legacy-signal-conversation-bg": "#0d1020",
+    "--axo-color-material-dialog": "#12162b",
+    "--axo-color-label-primary": "#e8eaf6",
+    "--axo-color-label-secondary": "#a3a9c9",
+    "--axo-color-border-primary": "#2a3154",
+    "--axo-color-fill-primary": "#1d2340",
+    "--axo-color-fill-accent": "#8c9eff",
+    "--axo-color-label-accent": "#8c9eff"
+  }
+}

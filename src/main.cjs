@@ -2,99 +2,137 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const Module = require('node:module');
-const electron = require('electron');
-const { app } = electron;
+const { app, dialog } = require('electron');
+const { findAsar } = require('./signal.cjs');
+const { patches, applyPatches } = require('./patches.cjs');
+const { openSettings } = require('./settings.cjs');
+const { openThemes, themeToCss } = require('./themes.cjs');
+const { installSettingsWindow } = require('./settingsWindow.cjs');
 
-const NAME = 'mingle';
-
-function findAsar() {
-  const candidates = [
-    process.env.MINGLE_SIGNAL_ASAR,
-    process.platform === 'win32' &&
-      path.join(process.env.LOCALAPPDATA, 'Programs/signal-desktop/resources/app.asar'),
-    process.platform === 'darwin' && '/Applications/Signal.app/Contents/Resources/app.asar',
-    process.platform === 'linux' && '/opt/Signal/resources/app.asar',
-  ].filter(Boolean);
-  const found = candidates.find((file) => fs.existsSync(file));
-  if (!found) throw new Error(`Signal is not installed. Looked in: ${candidates.join(', ')}`);
-  return found;
-}
+// Set by `npm run check` to a throwaway profile, so checks never touch a linked account.
+const checking = process.env.MINGLE_CHECK;
 
 function fail(error) {
   console.error('[mingle] FATAL', error);
-  if (!process.env.MINGLE_CHECK) electron.dialog.showErrorBox('Could not start', String(error?.message ?? error));
+  if (!checking) dialog.showErrorBox('Mingle could not start', String(error?.message ?? error));
   app.exit(1);
 }
 
-// Diagnostics only: names and counts, never message content or screenshots.
-async function report(contents) {
-  const probe = `({
-    store: typeof window.reduxStore?.getState,
-    actions: Object.keys(window.reduxActions ?? {}).length,
-    slices: Object.keys(window.reduxStore?.getState() ?? {}).length,
-    node: typeof require,
-    badge: getComputedStyle(document.body, '::after').content,
-    canvasOrSvg: document.querySelectorAll('canvas, svg').length,
-    textLength: document.body.innerText.length,
-  })`;
-  const started = Date.now();
-  let result;
-  do {
-    await new Promise((resolve) => setTimeout(resolve, 500));
-    // 999 is the isolated world Electron runs preloads in.
-    result = await contents.executeJavaScriptInIsolatedWorld(999, [{ code: probe }]);
-  } while ((result.store !== 'function' || result.textLength < 40) && Date.now() - started < 30000);
-  console.log('[mingle] report', JSON.stringify({ ...result, ms: Date.now() - started }));
-  app.exit(result.store === 'function' && result.textLength >= 40 && result.badge.includes('mingle') ? 0 : 1);
-}
-
-try {
+function start() {
   // Unpackaged Electron would make Signal use its staging servers.
   if (!app.isPackaged) throw new Error('Start Mingle with: npm start');
 
   const asar = findAsar();
-  const pkg = JSON.parse(fs.readFileSync(path.join(asar, 'package.json'), 'utf8'));
-  const profile = path.join(app.getPath('appData'), NAME);
+  const { version: signalVersion } = JSON.parse(fs.readFileSync(path.join(asar, 'package.json'), 'utf8'));
+  const profile = checking || path.join(app.getPath('appData'), 'mingle');
   fs.mkdirSync(profile, { recursive: true });
-  app.setName(NAME);
+  app.setName('mingle');
   app.setPath('userData', profile);
   app.setAppPath(asar);
-  app.setVersion(pkg.version);
-  console.log(`[mingle] Signal ${pkg.version}, Electron ${process.versions.electron}, profile ${profile}`);
+  app.setVersion(signalVersion);
+  console.log(`[mingle] Signal ${signalVersion}, Electron ${process.versions.electron}, profile ${profile}`);
 
   // Leave sgnl:// links and login startup with the official app.
   app.setAsDefaultProtocolClient = () => false;
   app.setLoginItemSettings = () => {};
 
-  // Signal's updater would run its own installer. No match means no launch.
-  const mainFile = path.join(asar, 'bundles', 'main.js');
-  const updaterOff = /return!\w+\.app\.isPackaged\|\|!\w+\.default\.get\(`updatesEnabled`\)/g;
+  const settings = openSettings(path.join(profile, 'mingle.json'));
+  const themes = openThemes(path.join(profile, 'mingle-themes'));
+  if (checking) settings.update({ theme: 'midnight', customCss: 'body { --mingle-check: ok; }' });
+
+  // Two launches in a row that never got going turn on safe mode.
+  const { failedBoots } = settings.get();
+  const safeMode = process.argv.includes('--safe-mode') || failedBoots >= 2;
+  if (safeMode) console.log('[mingle] safe mode');
+
+  const patchResults = [];
   const compile = Module.prototype._compile;
-  let patched = false;
   Module.prototype._compile = function (source, filename, ...rest) {
-    if (path.resolve(filename) === path.resolve(mainFile)) {
-      const hits = source.match(updaterOff)?.length ?? 0;
-      if (hits !== 1) throw new Error(`Updater patch matched ${hits} times, expected 1`);
-      source = source.replace(updaterOff, 'return!0');
-      patched = true;
-      console.log('[mingle] updater disabled');
-    }
-    return compile.call(this, source, filename, ...rest);
+    const file = path.relative(asar, filename).replaceAll('\\', '/');
+    const patched = applyPatches(file, source, { safeMode });
+    patchResults.push(...patched.results);
+    return compile.call(this, patched.source, filename, ...rest);
   };
 
-  const css = fs.readFileSync(path.join(__dirname, 'mingle.css'), 'utf8');
-  app.on('web-contents-created', (_event, contents) => {
-    contents.on('dom-ready', async () => {
-      const page = path.basename(new URL(contents.getURL()).pathname);
-      await contents.insertCSS(css);
-      console.log(`[mingle] css injected into ${page}`);
-      if (page === 'background.html' && process.env.MINGLE_CHECK) report(contents).catch(fail);
-    });
-    contents.on('render-process-gone', (_e, details) => console.error('[mingle] renderer gone', details));
+  let page;
+  let cssKey;
+  let queue = Promise.resolve();
+  const applyCss = () =>
+    (queue = queue.then(async () => {
+      if (!page || page.isDestroyed()) return;
+      const { theme, customCss } = settings.get();
+      const found = themes.find(theme);
+      const css = safeMode ? '' : [found ? themeToCss(found) : '', customCss].join('\n').trim();
+      const old = cssKey;
+      cssKey = css ? await page.insertCSS(css) : undefined;
+      if (old) await page.removeInsertedCSS(old);
+    }).catch((error) => console.error('[mingle] could not apply CSS', error)));
+
+  const settingsWindow = installSettingsWindow({
+    getState: () => {
+      const { theme, customCss } = settings.get();
+      const list = themes.list().map(({ id, name, mode, builtIn }) => ({ id, name, mode, builtIn }));
+      return { theme, customCss, themes: list, safeMode, signalVersion, patches: patchResults };
+    },
+    handlers: {
+      setTheme(id) {
+        settings.update({ theme: themes.find(id) ? id : 'none' });
+        return applyCss();
+      },
+      setCss(css) {
+        settings.update({ customCss: String(css) });
+        return applyCss();
+      },
+      importTheme(text) {
+        settings.update({ theme: themes.add(String(text)) });
+        return applyCss();
+      },
+      removeTheme(id) {
+        themes.remove(id);
+        settings.update({ theme: 'none' });
+        return applyCss();
+      },
+    },
   });
 
-  require(mainFile);
-  if (!patched) throw new Error('Signal loaded without the updater patch');
+  app.on('web-contents-created', (_event, contents) => {
+    contents.on('dom-ready', async () => {
+      if (path.basename(new URL(contents.getURL()).pathname) !== 'background.html') return;
+      page = contents;
+      cssKey = undefined;
+      await applyCss();
+      if (!(await waitForSignal(contents))) return;
+      settings.update({ failedBoots: 0 });
+      console.log('[mingle] ready');
+      if (checking) await require('./check.cjs').run({ contents, settingsWindow });
+    });
+  });
+  // Quitting early is not a failed launch.
+  app.on('before-quit', () => settings.update({ failedBoots: 0 }));
+
+  settings.update({ failedBoots: failedBoots + 1 });
+  require(path.join(asar, 'bundles/main.js'));
+  const missing = patches.find(({ id, required }) => required && !patchResults.some((result) => result.id === id));
+  if (missing) throw new Error(`Signal loaded without the required patch "${missing.id}"`);
+}
+
+async function waitForSignal(contents) {
+  for (let tries = 0; tries < 60 && !contents.isDestroyed(); tries++) {
+    // 999 is the isolated world Electron runs preloads in.
+    const ready = await contents
+      .executeJavaScriptInIsolatedWorld(999, [{ code: `typeof window.reduxStore?.getState === 'function' && document.body.innerText.length > 40` }])
+      .catch(() => false);
+    if (ready) return true;
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  console.error('[mingle] Signal did not finish loading');
+  if (checking) app.exit(1);
+  return false;
+}
+
+process.on('unhandledRejection', (error) => checking && fail(error));
+try {
+  start();
 } catch (error) {
   fail(error);
 }

@@ -1,7 +1,8 @@
-// Assembles a runnable Mingle in out/. Pass --run to launch it afterwards.
+// Assembles a runnable Mingle in out/. Add --run to launch it or --check to test it.
 // Electron only reports isPackaged when its binary isn't called "electron", and
 // Signal uses its staging servers when unpackaged, so the binary gets renamed.
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 
@@ -43,4 +44,14 @@ if (process.platform === 'darwin') {
   execFileSync('codesign', ['--force', '--deep', '--sign', '-', path.join(outDir, `${NAME}.app`)]);
 }
 console.log(`Built ${binary}`);
-if (process.argv.includes('--run')) process.exit(spawnSync(binary, { stdio: 'inherit' }).status ?? 1);
+
+if (process.argv.includes('--check')) {
+  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'mingle-check-'));
+  const { status } = spawnSync(binary, { stdio: 'inherit', timeout: 60_000, env: { ...process.env, MINGLE_CHECK: profile } });
+  fs.rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  process.exit(status ?? 1);
+}
+if (process.argv.includes('--run')) {
+  const args = process.argv.slice(process.argv.indexOf('--run') + 1);
+  process.exit(spawnSync(binary, args, { stdio: 'inherit' }).status ?? 1);
+}

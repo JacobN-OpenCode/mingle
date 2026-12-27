@@ -7,7 +7,10 @@
   "scripts": {
     "postinstall": "install-electron",
     "build": "node scripts/build.mjs",
-    "start": "node scripts/build.mjs --run"
+    "start": "node scripts/build.mjs --run",
+    "test": "node --test",
+    "check": "node scripts/build.mjs --check",
+    "check:signal": "node scripts/check-signal.mjs"
   },
   "devDependencies": {
     "electron": "45.8.2"
