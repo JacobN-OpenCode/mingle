@@ -127,7 +127,7 @@ async function run({ contents, settingsWindow, copyFolder }) {
   await pause(500);
   const offInDark = await midnightOff(false);
   results.themeModes = offInLight === true && offInDark === false;
-  if (!results.themeModes) console.error('[mingle] Midnight off in light, dark:', offInLight, offInDark);
+  if (!results.themeModes) console.error('[mingle] Midnight off in light, dark:', offInLight, offInDark, await inPage('[document.body.className, document.visibilityState]'));
   nativeTheme.themeSource = source;
 
   const loginSwitch = await inPage(`(async () => {

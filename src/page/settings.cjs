@@ -25,7 +25,8 @@ function pickFile(onText) {
 }
 
 function createSettings(call) {
-  const darkMode = window.matchMedia('(prefers-color-scheme: dark)');
+  // Themes follow Signal's own class on the body, so the list does too.
+  const isDark = () => document.body.classList.contains('dark-theme');
   return function MingleSettings({ ui }) {
     const { React, Page, Sections, Section, Select, Row, Button } = ui;
     const h = React.createElement;
@@ -33,11 +34,12 @@ function createSettings(call) {
     const [css, setCss] = React.useState('');
     const [error, setError] = React.useState('');
     const unsaved = React.useRef();
-    const [dark, setDark] = React.useState(darkMode.matches);
+    const [dark, setDark] = React.useState(isDark);
     React.useEffect(() => {
-      const update = () => setDark(darkMode.matches);
-      darkMode.addEventListener('change', update);
-      return () => darkMode.removeEventListener('change', update);
+      const observer = new MutationObserver(() => setDark(isDark()));
+      observer.observe(document.body, { attributeFilter: ['class'] });
+      setDark(isDark());
+      return () => observer.disconnect();
     }, []);
 
     const run = async (channel, arg) => {
