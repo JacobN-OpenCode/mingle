@@ -76,6 +76,8 @@ A theme is a JSON file. Only `name` is required:
 - **"Signal has been updated":** get the latest Mingle, or check back soon if there isn't a new one yet. You'll only see this if Mingle has no saved copy of Signal it can use.
 - **Mingle can't find Signal:** set `MINGLE_SIGNAL_ASAR` to the path of Signal's `app.asar`.
 
+Found a bug? [Report it here](https://github.com/hippogriff101/mingle/issues/new/choose), or email [mingle@yershon.dev](mailto:mingle@yershon.dev). Please email security problems instead of posting them publicly.
+
 ## Development
 
 To run Mingle from source, you need Signal Desktop, [Git](https://git-scm.com) and [Node 24](https://nodejs.org):
