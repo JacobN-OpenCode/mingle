@@ -52,7 +52,8 @@ jobs:
           trap 'kill $server' EXIT
           sleep 2
           close() {
-            pkill -f '^/Applications/Mingle.app/'
+            # Only the main process. If its window is killed too, Signal waits two minutes for it to reply.
+            pkill -f '^/Applications/Mingle.app/Contents/MacOS/mingle'
             for _ in $(seq 30); do pgrep -f '^/Applications/Mingle.app/' >/dev/null || return 0; sleep 1; done
             echo 'Mingle did not close within 30 seconds'
             return 1

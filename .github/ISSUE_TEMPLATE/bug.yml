@@ -1,0 +1,27 @@
+name: Bug report
+description: Something in Mingle isn't working
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Reports are public, so leave out chats, names and phone numbers. For anything private, email mingle@yershon.dev.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: Include what you were doing and what you expected.
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Mingle and Signal's versions are at the bottom of Settings > Mingle.
+      placeholder: Mingle 0.1.0, Signal 8.39.3
+  - type: dropdown
+    id: system
+    attributes:
+      label: Computer
+      options: [Windows, Mac, Linux]
+    validations:
+      required: true
